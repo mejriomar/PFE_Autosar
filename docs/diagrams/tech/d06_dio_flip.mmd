@@ -1,0 +1,20 @@
+sequenceDiagram
+    autonumber
+    participant T as OsTask_App100ms
+    participant X as Dio
+    participant S as SchM
+    participant L as ST LL (gpio)
+    participant D as Det
+    T->>X: Dio_FlipChannel(DIO_LED_GREEN)
+    X->>X: Dio_Check(id)
+    alt Dio not initialised or invalid id
+        X->>D: DIO_E_UNINIT / DIO_E_PARAM_INVALID_CHANNEL_ID
+        X-->>T: STD_LOW
+    else valid channel
+        X->>S: SchM_Enter_Dio_DIO_EXCLUSIVE_AREA_0()
+        X->>L: LL_GPIO_IsOutputPinSet(GPIOA, bit 5)
+        X->>L: LL_GPIO_TogglePin(GPIOA, bit 5)
+        Note right of L: read ODR then write BSRR
+        X->>S: SchM_Exit_Dio_DIO_EXCLUSIVE_AREA_0()
+        X-->>T: new level
+    end

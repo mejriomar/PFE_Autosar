@@ -1,0 +1,95 @@
+{% set module = "Os" %}{% include "header.j2" %}
+#include "Os.h"
+#include "Os_Internal.h"
+{% if os.isrs %}
+#include "stm32c5xx.h"      /* IRQn names of the device */
+{% endif %}
+
+/* Task stacks: word 0 holds the stack-overflow canary */
+{% for t in os.tasks %}
+static Os_StackWordType Os_Stack_{{ t.name }}[{{ t.stack_words }}U] __attribute__((aligned(8)));
+{% endfor %}
+
+const Os_TaskConfigType Os_TaskConfig[OS_TASK_COUNT] =
+{
+{% for t in os.tasks %}
+    { {{ t.entry }}, {{ t.priority }}U, {{ t.max_activations }}U, (uint8)({{ t.flags }}), {{ t.int_ceiling }}U, {{ "0x%08X" % t.app_mask }}UL, Os_Stack_{{ t.name }}, {{ t.stack_words }}U }{{ "," if not loop.last }}   /* {{ t.name }} */
+{% endfor %}
+};
+
+const Os_ResourceConfigType Os_ResourceConfig[OS_RESOURCE_COUNT] =
+{
+{% for r in os.resources %}
+    { {{ r.ceiling }}U, {{ "OS_RESFLAG_ISR" if r.isr_shared else "0U" }} }{{ "," if not loop.last }}   /* {{ r.name }} */
+{% endfor %}
+};
+
+const Os_CounterConfigType Os_CounterConfig[OS_COUNTER_COUNT] =
+{
+{% for c in os.counters %}
+    { {{ c.max }}UL, {{ c.ticks_per_base }}UL, {{ c.min_cycle }}UL, {{ "TRUE" if c.hardware else "FALSE" }} }{{ "," if not loop.last }}   /* {{ c.name }} */
+{% endfor %}
+};
+
+const Os_AlarmConfigType Os_AlarmConfig[OS_ALARM_SLOTS] =
+{
+{% if not os.alarms %}
+    { (CounterType)0U, OS_ACTION_ACTIVATETASK, INVALID_TASK, 0UL, 0, 0UL, 0UL, OS_AUTOSTART_NONE, 0UL }   /* placeholder: no alarm configured */
+{% endif %}
+{% for a in os.alarms %}
+    { (CounterType){{ a.counter_idx }}U, {{ {"activate_task": "OS_ACTION_ACTIVATETASK", "set_event": "OS_ACTION_SETEVENT", "callback": "OS_ACTION_CALLBACK"}[a.action] }}, {{ a.task }}, {{ "0x%08X" % a.event_mask }}UL, {{ a.callback }}, {{ a.offset }}UL, {{ a.cycle }}UL, {{ a.autostart }}, {{ "0x%08X" % a.app_mask }}UL }{{ "," if not loop.last }}   /* {{ a.name }} */
+{% endfor %}
+};
+
+/* Schedule tables: tables -> expiry points -> actions (flat arrays) */
+const Os_SchedTblConfigType Os_SchedTblConfig[OS_SCHEDTBL_SLOTS] =
+{
+{% if not os.schedule_tables %}
+    { (CounterType)0U, 1UL, FALSE, 0U, 0U, OS_AUTOSTART_NONE, 0UL, 0UL }   /* placeholder: no schedule table */
+{% endif %}
+{% for s in os.schedule_tables %}
+    { (CounterType){{ s.counter_idx }}U, {{ s.duration }}UL, {{ "TRUE" if s.repeating else "FALSE" }}, {{ s.ep_first }}U, {{ s.ep_count }}U, {{ s.autostart }}, {{ s.autostart_start }}UL, {{ "0x%08X" % s.app_mask }}UL }{{ "," if not loop.last }}   /* {{ s.name }} */
+{% endfor %}
+};
+
+const Os_ExpiryPointConfigType Os_ExpiryPointConfig[OS_EP_SLOTS] =
+{
+{% if not os.expiry_points %}
+    { 0UL, 0U, 0U }   /* placeholder */
+{% endif %}
+{% for e in os.expiry_points %}
+    { {{ e.offset }}UL, {{ e.act_first }}U, {{ e.act_count }}U }{{ "," if not loop.last }}
+{% endfor %}
+};
+
+const Os_EpActionConfigType Os_EpActionConfig[OS_EPACT_SLOTS] =
+{
+{% if not os.ep_actions %}
+    { INVALID_TASK, 0UL }   /* placeholder */
+{% endif %}
+{% for a in os.ep_actions %}
+    { {{ a.task }}, {{ "0x%08X" % a.event_mask }}UL }{{ "," if not loop.last }}   /* {{ "SetEvent" if a.event_mask else "ActivateTask" }} */
+{% endfor %}
+};
+
+{% if os.isrs %}
+
+/* ISR objects: NVIC configuration applied by StartOS after StartupHook */
+const Os_IsrConfigType Os_IsrConfig[OS_ISR_COUNT] =
+{
+{% for i in os.isrs %}
+    { (sint16)({{ i.irq }}), {{ i.category }}U, {{ i.priority }}U }{{ "," if not loop.last }}   /* {{ i.name }} */
+{% endfor %}
+};
+
+{% for i in os.isrs if i.category == 2 %}
+/* category 2: the OS brackets the user routine (checks at ISR exit, rescheduling after it) */
+extern ISR({{ i.name }});
+void {{ i.vector }}(void)
+{
+    {{ i.name }}();
+    Os_Isr2_Exit();
+}
+
+{% endfor %}
+{% endif %}

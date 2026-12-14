@@ -1,0 +1,16 @@
+sequenceDiagram
+    autonumber
+    participant M as main()
+    participant E as EcuM
+    participant U as Mcu
+    participant D as Det
+    M->>E: EcuM_Init()
+    E->>U: Mcu_InitClock(DEFAULT)
+    U->>U: HSE never ready (bounded timeout)
+    U->>D: Det_ReportError(MCU, MCU_INITCLOCK, MCU_E_TIMEOUT)
+    U-->>E: E_NOT_OK
+    E->>D: Det_ReportError(ECUM, ECUM_INIT, ECUM_E_INIT_FAILED)
+    Note over E: state ERROR - Port_Init not executed
+    E-->>M: E_NOT_OK
+    M->>M: safe loop, OS not started
+    Note over D: the debugger reads Det_GetEntry(0) and (1)<br/>-> root cause, then consequence

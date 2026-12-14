@@ -1,0 +1,10 @@
+{% set module = "Det" %}{% include "header.j2" %}
+#ifndef DET_CFG_H
+#define DET_CFG_H
+
+#include "Std_Types.h"
+
+#define DET_DEV_ERROR_DETECT  ({{ "STD_ON" if det.dev_error_detect else "STD_OFF" }})
+#define DET_BUFFER_SIZE       ({{ det.buffer_size }}U)
+
+#endif /* DET_CFG_H */

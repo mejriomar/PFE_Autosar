@@ -1,0 +1,22 @@
+flowchart TB
+  subgraph TESTS["C tests on the PC (gcc)"]
+    T["test_mcu, test_port, test_dio<br/>test_det, test_os, test_ecum"]
+  end
+  subgraph DRV["Real code, identical to the firmware"]
+    D["Mcu.c, Port.c, Dio.c, EcuM.c, Os.c, Det.c"]
+  end
+  subgraph STUB["Test/host/stub"]
+    W["stm32c5xx.h (wrapper)<br/>#include_next of the real ST header<br/>then peripheral redirection"]
+    C["core_cm33.h<br/>simulated intrinsics, SCB, SysTick"]
+    M["stm32c5xx_stub.c<br/>RCC / FLASH / GPIO in RAM<br/>clock model, injected faults"]
+  end
+  subgraph REAL["Original ST files"]
+    H["stm32c562xx.h"]
+    LLR["stm32c5xx_ll_*.h<br/>real LL functions"]
+  end
+  T --> D
+  D --> LLR
+  LLR --> W
+  W --> H
+  W --> M
+  W --> C

@@ -1,0 +1,17 @@
+flowchart TB
+  subgraph PUB["Public interface"]
+    H["Mcu.h<br/>typedef struct Mcu_ConfigStruct Mcu_ConfigType;<br/>extern const Mcu_ConfigType Mcu_Config;"]
+  end
+  subgraph PRIV["Private to the driver"]
+    TY["Mcu_Types.h<br/>definition of struct Mcu_ConfigStruct"]
+  end
+  subgraph GENF["Generated file"]
+    PB["Mcu_PBcfg.c<br/>LL_RCC_... LL_FLASH_... values"]
+  end
+  CODE["Mcu.c<br/>reads the configuration"]
+  EC["EcuM, Os, application<br/>only see an opaque type"]
+  EC -- "pass &Mcu_Config" --> H
+  TY --> CODE
+  TY --> PB
+  PB -- "defines Mcu_Config" --> H
+  CODE -- "implements Mcu_Init(const Mcu_ConfigType *)" --> H

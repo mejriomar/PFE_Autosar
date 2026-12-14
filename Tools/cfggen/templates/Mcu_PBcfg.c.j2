@@ -1,0 +1,23 @@
+{% set module = "Mcu" %}{% include "header.j2" %}
+#include "stm32c5xx_ll_rcc.h"
+#include "stm32c5xx_ll_flash.h"
+#include "Mcu.h"
+#include "Mcu_Types.h"
+
+static const Mcu_ClockConfigType Mcu_ClockConfigs[MCU_CLOCK_CONFIG_COUNT] =
+{
+    {
+        {{ mcu.psi_freq }},      /* PSI output {{ mcu.sysclk_hz }} Hz */
+        {{ mcu.psi_ref }},       /* PSI reference: HSE {{ mcu.hse_hz }} Hz */
+        {{ mcu.psi_source }},    /* PSI source */
+        {{ mcu.flash_latency }}, /* flash: {{ mcu.flash_ws }} wait states */
+        {{ mcu.prog_delay }},    /* flash programming delay */
+        {{ mcu.sysclk_hz }}UL    /* SYSCLK Hz */
+    }
+};
+
+const Mcu_ConfigType Mcu_Config =
+{
+    Mcu_ClockConfigs,
+    MCU_CLOCK_CONFIG_COUNT
+};

@@ -1,0 +1,16 @@
+{% set module = "Dio" %}{% include "header.j2" %}
+#include "Dio.h"
+#include "Dio_Types.h"
+
+static const Dio_ChannelConfigType Dio_Channels[DIO_CHANNEL_COUNT] =
+{
+{% for c in dio.channels %}
+    { {{ c.gpio }}, {{ c.num }}U }{{ "," if not loop.last }}   /* {{ c.name }} = {{ c.pin }} */
+{% endfor %}
+};
+
+const Dio_ConfigType Dio_Config =
+{
+    Dio_Channels,
+    DIO_CHANNEL_COUNT
+};

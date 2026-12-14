@@ -1,0 +1,42 @@
+# Example configuration: NUCLEO-C562RE, green LED LD1 (PA5), user button B1 (PC13).
+target: stm32c562re
+
+det:
+  dev_error_detect: true
+  buffer_size: 8
+
+mcu:
+  clock:
+    source: HSE_PSI
+    sysclk_hz: 144000000
+
+port:
+  pins:
+    - {name: LED_GREEN, pin: PA5,  mode: output, otype: push_pull, speed: low, pull: none, init: low}
+    - {name: BTN_USER,  pin: PC13, mode: input,  pull: none}
+
+dio:
+  channels:
+    - {name: DIO_LED_GREEN, pin: LED_GREEN}
+    - {name: DIO_BTN_USER,  pin: BTN_USER}
+
+os:
+  tick_hz: 1000
+  tasks:
+    - {name: OS_TASK_INIT, entry: Ex_Init, priority: 5}
+    - {name: EX_A,         entry: Ex_A,    priority: 2}
+    - {name: EX_B,         entry: Ex_B,    priority: 2}
+    - {name: EX_C,         entry: Ex_C,    priority: 2}
+    - {name: EX_D,         entry: Ex_D,    priority: 2}
+  schedule_tables:
+    # offsets are in ticks of the system counter (1 ms); the final delay is duration - last offset
+    - name: ST_FIRST
+      duration: 6
+      expiry_points:
+        - {offset: 0, actions: [{task: EX_A}]}
+        - {offset: 2, actions: [{task: EX_B}]}
+        - {offset: 4, actions: [{task: EX_C}]}
+    - name: ST_SECOND
+      duration: 3
+      expiry_points:
+        - {offset: 1, actions: [{task: EX_D}]}

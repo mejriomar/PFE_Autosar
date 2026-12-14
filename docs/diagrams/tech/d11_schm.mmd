@@ -1,0 +1,14 @@
+sequenceDiagram
+    autonumber
+    participant C as Calling code
+    participant S as SchM
+    participant P as PRIMASK (CPU)
+    C->>S: SchM_EnterCritical()  (nesting = 0)
+    S->>P: read the old PRIMASK then __disable_irq()
+    Note right of S: old state saved, nesting = 1
+    C->>S: SchM_EnterCritical()  (nested)
+    S->>P: already masked, nesting = 2
+    C->>S: SchM_ExitCritical()
+    Note right of S: nesting = 1, PRIMASK unchanged
+    C->>S: SchM_ExitCritical()
+    S->>P: nesting = 0 -> __set_PRIMASK(old state)

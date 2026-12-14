@@ -1,0 +1,9 @@
+flowchart LR
+  HSE["HSE<br/>24 MHz crystal (assumed)"] --> PSI["PSI<br/>programmable synthesizer<br/>PSIFREQ, PSIREF, PSISOURCE"]
+  PSI --> PSIS["PSIS<br/>system output"]
+  PSIS --> SW{"SW / SWS<br/>SYSCLK selection"}
+  SW --> SYS["SYSCLK<br/>144 MHz (or 100 MHz)"]
+  SYS --> AHB["AHB prescaler /1"]
+  AHB --> APB["APB1, APB2, APB3 /1"]
+  SYS -. "SysTick" .-> TICK["OS tick 1 kHz"]
+  FL["FLASH<br/>4 wait states<br/>programming delay 2"] -. "set before raising the frequency" .-> PSIS

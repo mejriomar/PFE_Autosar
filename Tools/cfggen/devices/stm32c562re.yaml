@@ -1,0 +1,44 @@
+# Device description used by cfggen to validate a configuration.
+# Target: STM32C562RE (LQFP64, NUCLEO-C562RE). Cortex-M33, 512 KB flash, 128 KB RAM (linker script).
+#
+# PROVENANCE: the clock sequence and the flash wait states come from ST's reference
+# example for this board (STM32CubeC5, examples/hal/gpio/toggle: HSE 24 MHz -> PSI 144 MHz,
+# 4 wait states, programming delay 2). LIMITATIONS of v0, to be completed from the
+# datasheet / reference manual:
+#  - only PSI outputs 100 and 144 MHz are accepted; 160 MHz is refused (wait states not verified);
+#  - 4 wait states are also used at 100 MHz (more wait states than needed is safe, only slower);
+#  - the GPIO pin list per package and the alternate-function table are partial.
+name: stm32c562re
+core: cortex-m33
+
+ports:
+  A: {gpio: GPIOA, ll_periph: LL_AHB2_GRP1_PERIPH_GPIOA, pins: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}
+  B: {gpio: GPIOB, ll_periph: LL_AHB2_GRP1_PERIPH_GPIOB, pins: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}
+  C: {gpio: GPIOC, ll_periph: LL_AHB2_GRP1_PERIPH_GPIOC, pins: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}
+  D: {gpio: GPIOD, ll_periph: LL_AHB2_GRP1_PERIPH_GPIOD, pins: [2]}
+  H: {gpio: GPIOH, ll_periph: LL_AHB2_GRP1_PERIPH_GPIOH, pins: [0, 1]}
+
+clock:
+  hse_hz: 24000000                    # crystal assumed on the board (as in ST's example)
+  sysclk_max_hz: 144000000
+  # Values are the names of the ST LL macros; the generated C code uses them as is.
+  psi_out:                            # PSI output frequency -> LL macro
+    100000000: LL_RCC_PSIFREQ_100MHZ
+    144000000: LL_RCC_PSIFREQ_144MHZ
+  psi_ref:                            # PSI reference input (HSE) -> LL macro
+    24000000: LL_RCC_PSIREF_24MHZ
+  flash_latency:                      # first entry whose max_hz covers SYSCLK
+    - {max_hz: 144000000, ws: 4, ll: LL_FLASH_LATENCY_4WS}
+  flash_prog_delay:
+    - {max_hz: 68000000,  ll: LL_FLASH_PROGRAM_DELAY_0}
+    - {max_hz: 136000000, ll: LL_FLASH_PROGRAM_DELAY_1}
+    - {max_hz: 170000000, ll: LL_FLASH_PROGRAM_DELAY_2}
+
+# Partial alternate-function table: pin -> {signal: AF number}
+# Taken from ST's generated example code for NUCLEO-C562RE (peripheral on the pair of pins;
+# which pin carries which signal of the pair is NOT recorded).
+af:
+  PB6: {I2C1: 4}
+  PB7: {I2C1: 4}
+  PB8: {FDCAN1: 9}
+  PB9: {FDCAN1: 9}

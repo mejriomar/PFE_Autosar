@@ -1,0 +1,8 @@
+stateDiagram-v2
+    direction LR
+    [*] --> OFF
+    OFF --> STARTUP : EcuM_Init()
+    STARTUP --> RUN : EcuM_StartupTwo() ok
+    STARTUP --> ERROR : clock initialisation failed
+    RUN --> RUN : EcuM_StartupTwo() refused (ECUM_E_BAD_STATE)
+    ERROR --> ERROR : StartupTwo refused (ECUM_E_BAD_STATE)

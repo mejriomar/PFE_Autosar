@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+
+    {
+      "name": "Debug active OS example",
+      "type": "cortex-debug",
+      "request": "launch",
+      "servertype": "stlink",
+      "preLaunchTask": "Build active OS example",
+      "executable": "${workspaceFolder}/examples/${fileDirnameBasename}/build/${fileDirnameBasename}.elf",
+      
+      "device": "STM32C562RE",
+      "interface": "swd",
+      "serverArgs": [
+        "-m",
+        "1"
+      ],
+      "runToEntryPoint": "main",
+      "showDevDebugOutput": "raw"
+    }
+  ]
+}

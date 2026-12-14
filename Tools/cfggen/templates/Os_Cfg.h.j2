@@ -1,0 +1,94 @@
+{% set module = "Os" %}{% include "header.j2" %}
+#ifndef OS_CFG_H
+#define OS_CFG_H
+
+#include "Os_Types.h"
+
+#define OS_DEV_ERROR_DETECT  ({{ "STD_ON" if det.dev_error_detect else "STD_OFF" }})
+#define OS_STACK_CHECK       ({{ "STD_ON" if os.stack_check else "STD_OFF" }})
+
+#define OS_CPU_HZ            ({{ os.cpu_hz }}UL)
+#define OS_TICK_HZ           ({{ os.tick_hz }}UL)
+
+/* Hooks (the application provides the enabled ones) */
+#define OS_HOOK_STARTUP      ({{ "STD_ON" if os.hooks.startup else "STD_OFF" }})
+#define OS_HOOK_SHUTDOWN     ({{ "STD_ON" if os.hooks.shutdown else "STD_OFF" }})
+#define OS_HOOK_ERROR        ({{ "STD_ON" if os.hooks.error else "STD_OFF" }})
+#define OS_HOOK_PRETASK      ({{ "STD_ON" if os.hooks.pre_task else "STD_OFF" }})
+#define OS_HOOK_POSTTASK     ({{ "STD_ON" if os.hooks.post_task else "STD_OFF" }})
+
+/* Application modes (OSDEFAULTAPPMODE is defined in Os_Types.h) */
+{% for m in os.modes[1:] %}
+#define {{ m }}  ((AppModeType){{ loop.index }}U)
+{% endfor %}
+#define OS_APPMODE_COUNT     ({{ os.modes | length }}U)
+
+/* Counters */
+{% for c in os.counters %}
+#define {{ c.name }}  ((CounterType){{ loop.index0 }}U)
+{% endfor %}
+#define OS_COUNTER_COUNT     ({{ os.counters | length }}U)
+
+/* Events (one bit each) */
+{% for e in os.events %}
+#define {{ e.name }}  ((EventMaskType){{ "0x%08X" % e.mask }}UL)
+{% endfor %}
+
+/* Tasks (id; priority: higher = more urgent) */
+{% for t in os.tasks %}
+#define {{ t.name }}  ((TaskType){{ loop.index0 }}U)   /* priority {{ t.priority }}, entry {{ t.entry }}{{ ", extended" if t.extended }} */
+{% endfor %}
+#define OS_TASK_COUNT        ({{ os.tasks | length }}U)
+
+/* Resources (RES_SCHEDULER is predefined) */
+{% for r in os.resources %}
+#define {{ r.name }}  ((ResourceType){{ loop.index0 }}U)   /* ceiling priority {{ r.ceiling }} */
+{% endfor %}
+#define OS_RESOURCE_COUNT    ({{ os.resources | length }}U)
+
+/* Alarms */
+{% for a in os.alarms %}
+#define {{ a.name }}  ((AlarmType){{ loop.index0 }}U)
+{% endfor %}
+#define OS_ALARM_COUNT       ({{ os.alarms | length }}U)
+/* storage size: never zero, so that a configuration without alarm is valid C */
+#define OS_ALARM_SLOTS       ({{ [os.alarms | length, 1] | max }}U)
+
+/* Schedule tables */
+{% for s in os.schedule_tables %}
+#define {{ s.name }}  ((ScheduleTableType){{ loop.index0 }}U)
+{% endfor %}
+#define OS_SCHEDTBL_COUNT    ({{ os.schedule_tables | length }}U)
+/* storage sizes: never zero, so that a configuration without schedule table is valid C */
+#define OS_SCHEDTBL_SLOTS    ({{ [os.schedule_tables | length, 1] | max }}U)
+#define OS_EP_SLOTS          ({{ [os.expiry_points | length, 1] | max }}U)
+#define OS_EPACT_SLOTS       ({{ [os.ep_actions | length, 1] | max }}U)
+
+/* Counter constants (OSEK 13.6.4); the unsuffixed ones belong to the system counter */
+{% for c in os.counters %}
+#define OSMAXALLOWEDVALUE_{{ c.name }}  ({{ c.max }}UL)
+#define OSTICKSPERBASE_{{ c.name }}     ({{ c.ticks_per_base }}UL)
+#define OSMINCYCLE_{{ c.name }}         ({{ c.min_cycle }}UL)
+{% endfor %}
+#define OSMAXALLOWEDVALUE    OSMAXALLOWEDVALUE_{{ os.sys_counter.name }}
+#define OSTICKSPERBASE       OSTICKSPERBASE_{{ os.sys_counter.name }}
+#define OSMINCYCLE           OSMINCYCLE_{{ os.sys_counter.name }}
+#define OSTICKDURATION       ({{ (1000000000 // os.tick_hz) }}UL)   /* ns */
+
+/* Internal resources (assigned to tasks, never used by the application) */
+{% for r in os.internal_resources %}
+/* {{ r.name }}: ceiling priority {{ r.ceiling }}, tasks {{ r.tasks | join(", ") }} */
+{% endfor %}
+
+/* ISR objects */
+#define OS_ISR_COUNT         ({{ os.isrs | length }}U)
+
+/* Task entry points and alarm callbacks, provided by the application / BSW */
+{% for t in os.tasks %}
+extern TASK({{ t.entry }});
+{% endfor %}
+{% for cb in os.callbacks %}
+extern ALARMCALLBACK({{ cb }});
+{% endfor %}
+
+#endif /* OS_CFG_H */

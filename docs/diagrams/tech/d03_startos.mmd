@@ -1,0 +1,26 @@
+sequenceDiagram
+    autonumber
+    participant M as main()
+    participant O as Os
+    participant T as SysTick (port)
+    participant P as PendSV (port)
+    participant I as OsTask_Init
+    participant E as EcuM
+    participant X as Dio
+    M->>O: StartOS(OSDEFAULTAPPMODE)
+    O->>O: Os_InitObjects()
+    Note right of O: tasks SUSPENDED, canaries written,<br/>autostart tasks and alarms armed
+    O->>T: Os_Port_InitSysTick()
+    Note right of T: SysTick_Config(OS_CPU_HZ / OS_TICK_HZ)<br/>tick = 1 ms, lowest priority
+    O->>M: StartupHook()
+    M->>O: ActivateTask(OS_TASK_INIT)
+    O->>O: Os_Port_EnterIdle()
+    Note right of O: PSPLIM = 0, PSP = idle stack,<br/>CONTROL.SPSEL = 1: the caller is now the idle context
+    O->>P: Os_RequestReschedule(): PendSV pending
+    P->>O: Os_Kernel_Switch(idle context)
+    Note right of P: context of OsTask_Init created on its own stack
+    P->>I: exception return into OsTask_Init
+    I->>E: EcuM_StartupTwo()
+    E->>X: Dio_Init(&Dio_Config)
+    Note over E: state RUN
+    I->>O: TerminateTask(): switch back to idle

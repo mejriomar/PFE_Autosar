@@ -1,0 +1,19 @@
+{% set module = "Port" %}{% include "header.j2" %}
+#include "stm32c5xx_ll_bus.h"
+#include "Port.h"
+#include "Port_Types.h"
+
+static const Port_PinConfigType Port_Pins[PORT_PIN_COUNT] =
+{
+{% for p in port.pins %}
+    /* {{ loop.index0 }} {{ p.name }} ({{ p.pin }}) */
+    { {{ p.gpio }}, {{ p.num }}U, {{ p.mode_c }}, {{ p.otype_c }}, {{ p.speed_c }}, {{ p.pull_c }}, {{ p.af }}U, {{ p.init_c }}, {{ p.dir_changeable_c }} }{{ "," if not loop.last }}
+{% endfor %}
+};
+
+const Port_ConfigType Port_Config =
+{
+    Port_Pins,
+    PORT_PIN_COUNT,
+    {{ port.ahb2enr }}   /* GPIO clocks for ports: {{ port.ports_used | join(", ") }} */
+};

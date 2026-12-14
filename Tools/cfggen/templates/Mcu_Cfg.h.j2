@@ -1,0 +1,16 @@
+{% set module = "Mcu" %}{% include "header.j2" %}
+#ifndef MCU_CFG_H
+#define MCU_CFG_H
+
+#include "Std_Types.h"
+
+#define MCU_DEV_ERROR_DETECT       ({{ "STD_ON" if det.dev_error_detect else "STD_OFF" }})
+
+/* Clock configuration identifiers */
+#define MCU_CLOCK_CONFIG_DEFAULT   ((Mcu_ClockType)0U)
+#define MCU_CLOCK_CONFIG_COUNT     (1U)
+
+/* SYSCLK {{ mcu.sysclk_hz }} Hz : HSE {{ mcu.hse_hz }} Hz -> PSI -> PSIS */
+#define MCU_SYSCLK_HZ              ({{ mcu.sysclk_hz }}UL)
+
+#endif /* MCU_CFG_H */

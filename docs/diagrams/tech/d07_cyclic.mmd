@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    participant ST as SysTick_Handler
+    participant A as Os_Alarm
+    participant K as Os (kernel)
+    participant P as PendSV
+    participant T as OsTask_App100ms
+    participant X as Dio
+    loop every 1 ms
+        ST->>A: Os_IncrementCounter(OS_COUNTER_SYSTEM)
+        Note right of A: counter++ then compare<br/>expiry == value for each alarm
+        opt alarm OS_ALARM_APP_100MS expired
+            A->>K: ActivateTask(OS_TASK_APP_100MS)
+            Note right of K: SUSPENDED -> READY<br/>Os_RequestReschedule(): PendSV pending
+        end
+    end
+    P->>K: Os_Kernel_Switch(): highest-priority READY task
+    K->>T: dispatch: task RUNNING on its own stack
+    T->>X: Dio_FlipChannel(DIO_LED_GREEN)
+    T->>K: TerminateTask(): RUNNING -> SUSPENDED
+    alt no task ready
+        K->>K: back to the idle context: Os_Port_Idle() (WFI)
+    end

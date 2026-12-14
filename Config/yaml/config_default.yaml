@@ -1,0 +1,33 @@
+# Default configuration: NUCLEO-C562RE, green LED LD1 (PA5), user button B1 (PC13).
+target: stm32c562re
+
+det:
+  dev_error_detect: true
+  buffer_size: 8
+
+mcu:
+  clock:
+    source: HSE_PSI            # HSE 24 MHz -> PSI
+    sysclk_hz: 144000000
+
+port:
+  pins:
+    - {name: LED_GREEN, pin: PA5,  mode: output, otype: push_pull, speed: low, pull: none, init: low}
+    - {name: BTN_USER,  pin: PC13, mode: input,  pull: none}
+
+dio:
+  channels:
+    - {name: DIO_LED_GREEN, pin: LED_GREEN}
+    - {name: DIO_BTN_USER,  pin: BTN_USER}
+
+os:
+  tick_hz: 1000
+  tasks:
+    # priority: higher number = more urgent
+    - {name: OS_TASK_INIT,       entry: OsTask_Init,     priority: 3}
+    - {name: OS_TASK_BSW_10MS,   entry: OsTask_Bsw10ms,  priority: 2}
+    - {name: OS_TASK_APP_100MS,  entry: OsTask_App100ms, priority: 1}
+  alarms:
+    # offset and cycle are in OS ticks (1 tick = 1 ms here)
+    - {name: OS_ALARM_BSW_10MS,  task: OS_TASK_BSW_10MS,  offset: 10,  cycle: 10,  autostart: true}
+    - {name: OS_ALARM_APP_100MS, task: OS_TASK_APP_100MS, offset: 100, cycle: 100, autostart: true}

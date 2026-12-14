@@ -1,0 +1,36 @@
+flowchart TB
+  subgraph APP["Application"]
+    A1["main.c<br/>StartupHook"]
+    A2["App_Tasks.c<br/>OsTask_Init, Bsw10ms, App100ms"]
+  end
+  subgraph SYS["System services (BSW)"]
+    ECUM["EcuM<br/>startup orchestration"]
+    OS["Os<br/>preemptive SC1-style kernel"]
+  end
+  subgraph MCAL["MCAL STM32C5"]
+    MCU["Mcu<br/>clock, reset"]
+    PORT["Port<br/>pins"]
+    DIO["Dio<br/>channels"]
+  end
+  subgraph TRANS["Cross-cutting services"]
+    DET["Det<br/>error log"]
+    SCHM["SchM<br/>critical sections"]
+  end
+  subgraph ST["Unmodified ST files"]
+    LL["LL API<br/>rcc, flash, gpio, bus"]
+    CM["CMSIS core<br/>SysTick, PendSV, PRIMASK, BASEPRI, WFI"]
+  end
+  HW[("STM32C562RE<br/>RCC, FLASH, GPIO, SysTick")]
+  APP --> SYS
+  A2 --> DIO
+  ECUM --> MCAL
+  OS --> TRANS
+  MCAL --> TRANS
+  ECUM --> TRANS
+  MCU --> LL
+  PORT --> LL
+  DIO --> LL
+  OS --> CM
+  SCHM --> CM
+  LL --> HW
+  CM --> HW

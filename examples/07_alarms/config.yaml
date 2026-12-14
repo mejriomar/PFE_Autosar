@@ -1,0 +1,33 @@
+# Example configuration: NUCLEO-C562RE, green LED LD1 (PA5), user button B1 (PC13).
+target: stm32c562re
+
+det:
+  dev_error_detect: true
+  buffer_size: 8
+
+mcu:
+  clock:
+    source: HSE_PSI
+    sysclk_hz: 144000000
+
+port:
+  pins:
+    - {name: LED_GREEN, pin: PA5,  mode: output, otype: push_pull, speed: low, pull: none, init: low}
+    - {name: BTN_USER,  pin: PC13, mode: input,  pull: none}
+
+dio:
+  channels:
+    - {name: DIO_LED_GREEN, pin: LED_GREEN}
+    - {name: DIO_BTN_USER,  pin: BTN_USER}
+
+os:
+  tick_hz: 1000                      # 1 tick = 1 ms
+  tasks:
+    - {name: OS_TASK_INIT, entry: Ex_Init, priority: 5}
+    - {name: EX_CYC,       entry: Ex_Cyc,  priority: 2}
+    - {name: EX_ONE,       entry: Ex_One,  priority: 2}
+    - {name: EX_ABS,       entry: Ex_Abs,  priority: 2}
+  alarms:                            # started by the code (no autostart)
+    - {name: AL_CYC, task: EX_CYC}
+    - {name: AL_ONE, task: EX_ONE}
+    - {name: AL_ABS, task: EX_ABS}

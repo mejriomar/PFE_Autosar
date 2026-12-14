@@ -1,0 +1,43 @@
+sequenceDiagram
+    autonumber
+    participant Reset as Reset_Handler
+    participant Main as main()
+    participant EcuM
+    participant Det
+    participant Mcu
+    participant Port
+    participant Os
+    participant Task as OsTask_Init
+    participant Dio
+
+    Reset->>Main: SystemInit (FPU, VTOR), then .data/.bss init
+    Main->>EcuM: EcuM_Init()
+    EcuM->>Det: Det_Init()
+    EcuM->>Mcu: Mcu_Init(&Mcu_Config)
+    Note right of Mcu: reset cause read, then cleared
+    EcuM->>Mcu: Mcu_InitClock(DEFAULT)
+    Note right of Mcu: HSE on, PSI (144 MHz) config, flash latency 4 WS, PSIS on (bounded waits)
+    loop up to ECUM_PLL_LOCK_TIMEOUT
+        EcuM->>Mcu: Mcu_GetPllStatus()
+    end
+    EcuM->>Mcu: Mcu_DistributePllClock()
+    Note right of Mcu: prescalers /1, SYSCLK switched to PSIS
+    alt clock OK
+        EcuM->>Port: Port_Init(&Port_Config)
+        EcuM-->>Main: E_OK
+        Main->>Os: StartOS(OSDEFAULTAPPMODE)
+        Os->>Os: Os_InitObjects() (tasks SUSPENDED, autostart tasks/alarms)
+        Os->>Os: Os_Port_InitSysTick()
+        Os->>Main: StartupHook()
+        Main->>Os: ActivateTask(OS_TASK_INIT)
+        Os->>Os: Os_Port_EnterIdle(): caller becomes the idle context on PSP
+        Os->>Task: PendSV: first switch, OsTask_Init runs on its own stack
+        Task->>EcuM: EcuM_StartupTwo()
+        EcuM->>Dio: Dio_Init(&Dio_Config)
+        Note right of EcuM: state RUN
+        Task->>Os: TerminateTask()
+    else failure
+        EcuM->>Det: Det_ReportError(ECUM_E_INIT_FAILED)
+        EcuM-->>Main: E_NOT_OK, state ERROR
+        Main->>Main: safe loop (OS not started)
+    end

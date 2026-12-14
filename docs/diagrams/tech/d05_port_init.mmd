@@ -1,0 +1,20 @@
+sequenceDiagram
+    autonumber
+    participant E as EcuM
+    participant P as Port
+    participant L as ST LL (gpio / bus)
+    E->>P: Port_Init(&Port_Config)
+    P->>P: check pointer and pinCount (otherwise DET)
+    P->>L: LL_AHB2_GRP1_EnableClock(GPIOA | GPIOC)
+    Note right of L: atomic set + register read-back
+    loop for each pin of the configuration
+        opt output mode
+            P->>L: LL_GPIO_SetOutputPin / ResetOutputPin (initial level)
+        end
+        P->>L: LL_GPIO_SetPinOutputType
+        P->>L: LL_GPIO_SetPinSpeed
+        P->>L: LL_GPIO_SetPinPull
+        P->>L: LL_GPIO_SetAFPin_0_7 or _8_15
+        P->>L: LL_GPIO_SetPinMode (last)
+    end
+    P-->>E: return (Port_ConfigPtr stored)

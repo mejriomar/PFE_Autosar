@@ -1,0 +1,15 @@
+{% set module = "Dio" %}{% include "header.j2" %}
+#ifndef DIO_CFG_H
+#define DIO_CFG_H
+
+#include "Std_Types.h"
+
+#define DIO_DEV_ERROR_DETECT  ({{ "STD_ON" if det.dev_error_detect else "STD_OFF" }})
+#define DIO_CHANNEL_COUNT     ({{ dio.channels | length }}U)
+
+/* Channel identifiers */
+{% for c in dio.channels %}
+#define {{ c.name }}  ((Dio_ChannelType){{ loop.index0 }}U)   /* {{ c.pin_name }} = {{ c.pin }} */
+{% endfor %}
+
+#endif /* DIO_CFG_H */

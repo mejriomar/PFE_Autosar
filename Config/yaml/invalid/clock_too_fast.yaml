@@ -1,0 +1,16 @@
+# INVALID on purpose: 160 MHz exceeds the STM32C562RE limit (144 MHz) -> ERROR[CLOCK_LIMIT]
+target: stm32c562re
+mcu:
+  clock: {source: HSE_PSI, sysclk_hz: 160000000}
+port:
+  pins:
+    - {name: LED_GREEN, pin: PA5, mode: output}
+dio:
+  channels:
+    - {name: DIO_LED_GREEN, pin: LED_GREEN}
+os:
+  tick_hz: 1000
+  tasks:
+    - {name: OS_TASK_INIT, entry: OsTask_Init, priority: 3}
+  alarms:
+    - {name: OS_ALARM_X, task: OS_TASK_INIT, offset: 10, cycle: 10, autostart: true}

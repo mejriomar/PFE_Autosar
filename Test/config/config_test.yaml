@@ -1,0 +1,81 @@
+# Fixed configuration used by the host unit tests (independent from Config/yaml/config_default.yaml).
+target: stm32c562re
+
+det:
+  dev_error_detect: true
+  buffer_size: 8
+
+mcu:
+  clock:
+    source: HSE_PSI            # HSE 24 MHz -> PSI
+    sysclk_hz: 144000000
+
+port:
+  pins:
+    - {name: LED_GREEN, pin: PA5,  mode: output, otype: push_pull, speed: low, pull: none, init: low}
+    - {name: BTN_USER,  pin: PC13, mode: input,  pull: none}
+
+dio:
+  channels:
+    - {name: DIO_LED_GREEN, pin: LED_GREEN}
+    - {name: DIO_BTN_USER,  pin: BTN_USER}
+
+os:
+  tick_hz: 1000
+  app_modes: [OSDEFAULTAPPMODE, MODE_TEST, MODE_ST]
+  stack_check: true
+  hooks: {startup: true, shutdown: true, error: true, pre_task: true, post_task: true}
+  events: [EV_A, EV_B]
+  counters:
+    # small software counter (wraps 9 -> 0) to test modulo arithmetic
+    - {name: CNT_SW, max_allowed_value: 9, ticks_per_base: 1, min_cycle: 2}
+  resources:
+    - {name: RES_LOW_HIGH, tasks: [TASK_LOW, TASK_HIGH]}   # ceiling = priority of TASK_HIGH
+    - {name: RES_LOW_MID,  tasks: [TASK_LOW, TASK_MID]}    # ceiling = priority of TASK_MID
+    - {name: RES_ISR,      tasks: [TASK_LOW], isrs: [Isr_Cat2]}   # shared with a category 2 ISR
+  internal_resources:
+    # group of tasks that cannot preempt each other (ceiling = priority 2)
+    - {name: INTRES_GROUP, tasks: [TASK_G1, TASK_G2]}
+  isrs:
+    - {name: Isr_Cat2,        category: 2, irq: EXTI0_IRQn, vector: EXTI0_IRQHandler, priority: 3}
+    - {name: EXTI1_IRQHandler, category: 1, irq: EXTI1_IRQn}
+  tasks:
+    # priority: higher number = more urgent
+    - {name: OS_TASK_INIT, entry: T_Init,   priority: 5, stack_words: 1024}
+    - {name: TASK_HIGH,    entry: T_High,   priority: 3, stack_words: 1024}
+    - {name: TASK_MID,     entry: T_Mid,    priority: 2, stack_words: 1024}
+    - {name: TASK_EXT,     entry: T_Ext,    priority: 2, stack_words: 1024, events: [EV_A, EV_B]}
+    - {name: TASK_LOW,     entry: T_Low,    priority: 1, stack_words: 1024, max_activations: 2}
+    - {name: TASK_NONPRE,  entry: T_NonPre, priority: 1, stack_words: 1024, schedule: non}
+    - {name: TASK_AUTO,    entry: T_Auto,   priority: 1, stack_words: 1024, autostart: true, app_modes: [MODE_TEST]}
+    - {name: TASK_RET,     entry: T_Ret,    priority: 1, stack_words: 1024}
+    - {name: TASK_G1,      entry: T_G1,     priority: 1, stack_words: 1024}
+    - {name: TASK_G2,      entry: T_G2,     priority: 2, stack_words: 1024}
+  alarms:
+    - {name: AL_TICK_LOW, task: TASK_LOW, offset: 5, cycle: 5}
+    - {name: AL_EVENT,    action: set_event, task: TASK_EXT, event: EV_A, offset: 1, cycle: 0}
+    - {name: AL_SW_CB,    action: callback, callback: Test_AlarmCb, counter: CNT_SW, offset: 1, cycle: 0}
+    - {name: AL_SW_TASK,  task: TASK_HIGH, counter: CNT_SW, offset: 1, cycle: 0}
+    - {name: AL_AUTO_REL, task: TASK_MID, offset: 3, cycle: 3, autostart: true, app_modes: [MODE_TEST]}
+    - {name: AL_AUTO_ABS, task: TASK_MID, offset: 50, cycle: 0, autostart: true, autostart_type: absolute, app_modes: [MODE_TEST]}
+  schedule_tables:
+    - name: ST_A
+      duration: 10
+      repeating: true
+      expiry_points:
+        - {offset: 0, actions: [{task: TASK_LOW}]}
+        - {offset: 4, actions: [{task: TASK_MID}]}
+        - {offset: 7, actions: [{task: TASK_HIGH}]}
+    - name: ST_B
+      duration: 3
+      expiry_points:
+        - {offset: 1, actions: [{task: TASK_HIGH}]}
+    - name: ST_EV
+      duration: 4
+      expiry_points:
+        - {offset: 1, actions: [{task: TASK_EXT, event: EV_A}]}
+    - name: ST_AUTO
+      duration: 3
+      autostart: {type: relative, start: 2, app_modes: [MODE_ST]}
+      expiry_points:
+        - {offset: 0, actions: [{task: TASK_MID}]}

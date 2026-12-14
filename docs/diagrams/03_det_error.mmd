@@ -1,0 +1,19 @@
+sequenceDiagram
+    autonumber
+    participant App
+    participant Dio
+    participant Det
+    participant SchM
+    participant Hook as User hook
+
+    App->>Dio: Dio_WriteChannel(invalid id)
+    Dio->>Dio: check UNINIT / id
+    Dio->>Det: Det_ReportError(120, 0, WRITE, 0x0A)
+    Det->>SchM: SchM_EnterCritical()
+    Det->>Det: write into the ring buffer
+    Det->>SchM: SchM_ExitCritical()
+    opt hook registered
+        Det->>Hook: hook(entry)
+    end
+    Det-->>Dio: E_OK
+    Dio-->>App: return without register access

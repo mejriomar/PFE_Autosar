@@ -1,0 +1,10 @@
+stateDiagram-v2
+    direction TB
+    [*] --> SUSPENDED : Os_InitObjects()
+    SUSPENDED --> READY : ActivateTask / alarm / autostart
+    READY --> RUNNING : dispatch (highest priority)
+    RUNNING --> READY : preempted by a higher priority task
+    RUNNING --> WAITING : WaitEvent (extended task)
+    WAITING --> READY : SetEvent
+    RUNNING --> SUSPENDED : TerminateTask, no pending activation
+    RUNNING --> READY : TerminateTask, pending activation

@@ -1,0 +1,50 @@
+classDiagram
+    class Os_TaskConfigType {
+        +Os_TaskEntryType entry
+        +uint8 priority
+        +uint8 maxActivations
+        +uint8 flags
+        +uint32 appModeMask
+        +Os_StackWordType* stack
+        +uint32 stackWords
+    }
+    class Os_TcbType {
+        +TaskStateType state
+        +uint8 actCount
+        +uint8 resTop
+        +boolean needsInit
+        +uint16 effPrio
+        +uint32 seq
+        +Os_ContextType ctx
+        +EventMaskType events
+        +EventMaskType waiting
+    }
+    class Os_ResourceConfigType {
+        +uint8 ceiling
+    }
+    class Os_CounterConfigType {
+        +TickType maxAllowed
+        +TickType ticksPerBase
+        +TickType minCycle
+        +boolean hardware
+    }
+    class Os_AlarmConfigType {
+        +CounterType counter
+        +uint8 action
+        +TaskType task
+        +EventMaskType event
+        +callback
+        +TickType offset
+        +TickType cycle
+        +uint8 autostart
+        +uint32 appModeMask
+    }
+    class Os_AlarmStateType {
+        +boolean active
+        +TickType expiry
+        +TickType cycle
+    }
+    Os_TaskConfigType "1" <.. "1" Os_TcbType : same index (const / RAM)
+    Os_AlarmConfigType "1" <.. "1" Os_AlarmStateType : same index (const / RAM)
+    Os_AlarmConfigType --> Os_TaskConfigType : task = activated task
+    Os_AlarmConfigType --> Os_CounterConfigType : counter

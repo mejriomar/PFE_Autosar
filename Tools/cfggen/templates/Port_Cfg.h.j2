@@ -1,0 +1,15 @@
+{% set module = "Port" %}{% include "header.j2" %}
+#ifndef PORT_CFG_H
+#define PORT_CFG_H
+
+#include "Std_Types.h"
+
+#define PORT_DEV_ERROR_DETECT  ({{ "STD_ON" if det.dev_error_detect else "STD_OFF" }})
+#define PORT_PIN_COUNT         ({{ port.pins | length }}U)
+
+/* Pin identifiers (index in the configured pin table) */
+{% for p in port.pins %}
+#define PORT_PIN_{{ p.name }}  ((Port_PinType){{ loop.index0 }}U)   /* {{ p.pin }} */
+{% endfor %}
+
+#endif /* PORT_CFG_H */

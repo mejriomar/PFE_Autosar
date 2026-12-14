@@ -1,0 +1,33 @@
+# Second valid configuration (acceptance criterion: two distinct configurations,
+# no driver change). LED moved to an external pin PB0 with open-drain output,
+# slower clock (100 MHz), 500 Hz tick, different priorities and periods.
+target: stm32c562re
+
+det:
+  dev_error_detect: true
+  buffer_size: 16
+
+mcu:
+  clock:
+    source: HSE_PSI
+    sysclk_hz: 100000000
+
+port:
+  pins:
+    - {name: LED_GREEN, pin: PB0,  mode: output, otype: open_drain, speed: medium, pull: up, init: high}
+    - {name: BTN_USER,  pin: PC13, mode: input,  pull: none}
+
+dio:
+  channels:
+    - {name: DIO_LED_GREEN, pin: LED_GREEN}
+    - {name: DIO_BTN_USER,  pin: BTN_USER}
+
+os:
+  tick_hz: 500
+  tasks:
+    - {name: OS_TASK_INIT,       entry: OsTask_Init,     priority: 5}
+    - {name: OS_TASK_BSW_10MS,   entry: OsTask_Bsw10ms,  priority: 1}
+    - {name: OS_TASK_APP_100MS,  entry: OsTask_App100ms, priority: 4}
+  alarms:
+    - {name: OS_ALARM_BSW_10MS,  task: OS_TASK_BSW_10MS,  offset: 5,   cycle: 5,   autostart: true}
+    - {name: OS_ALARM_APP_100MS, task: OS_TASK_APP_100MS, offset: 100, cycle: 100, autostart: true}

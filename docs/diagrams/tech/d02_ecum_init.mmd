@@ -1,0 +1,26 @@
+sequenceDiagram
+    autonumber
+    participant M as main()
+    participant E as EcuM
+    participant D as Det
+    participant U as Mcu
+    participant P as Port
+    M->>E: EcuM_Init()
+    E->>D: Det_Init()
+    E->>U: Mcu_Init(&Mcu_Config)
+    Note right of U: reset cause read (LL_RCC_IsActiveFlag_*)<br/>then flags cleared
+    Note over E: state STARTUP
+    E->>U: Mcu_InitClock(MCU_CLOCK_CONFIG_DEFAULT)
+    loop at most ECUM_PLL_LOCK_TIMEOUT times
+        E->>U: Mcu_GetPllStatus()
+        U-->>E: MCU_PLL_LOCKED ?
+    end
+    E->>U: Mcu_DistributePllClock()
+    alt clock OK
+        E->>P: Port_Init(&Port_Config)
+        E-->>M: E_OK
+    else failure
+        E->>D: Det_ReportError(ECUM_E_INIT_FAILED)
+        Note over E: state ERROR, Port_Init not executed
+        E-->>M: E_NOT_OK
+    end

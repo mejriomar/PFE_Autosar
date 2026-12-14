@@ -1,0 +1,16 @@
+flowchart LR
+  Y["config_default.yaml<br/>(or config_alt.yaml)"]
+  S["config.schema.json<br/>structure and types"]
+  DV["stm32c562re.yaml<br/>pins, AF, clock limits"]
+  V{"cfggen.py<br/>validation"}
+  ERR["ERROR[CODE]<br/>nothing is generated"]
+  J["Jinja2 templates<br/>9 files"]
+  G["Config/Generated<br/>Mcu_PBcfg.c, Port_PBcfg.c, Dio_PBcfg.c<br/>Os_Lcfg.c, *_Cfg.h"]
+  B["make: ARM build<br/>drivers unchanged"]
+  Y --> V
+  S --> V
+  DV --> V
+  V -- "invalid" --> ERR
+  V -- "valid" --> J
+  J --> G
+  G --> B

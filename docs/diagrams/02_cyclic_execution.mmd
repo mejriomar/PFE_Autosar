@@ -1,0 +1,31 @@
+sequenceDiagram
+    autonumber
+    participant ST as SysTick_Handler
+    participant Alarm as Os_Alarm
+    participant Os as Os (kernel)
+    participant Pend as PendSV_Handler
+    participant Bsw as OsTask_Bsw10ms
+    participant App as OsTask_App100ms
+    participant Dio
+    participant Det
+
+    loop every tick (1 ms)
+        ST->>Alarm: Os_IncrementCounter(SYSTEM)
+        alt alarm expired (10 ms or 100 ms)
+            Alarm->>Os: ActivateTask(linked task)
+            alt activation limit reached
+                Os->>Det: Det_ReportError(OS_E_LIMIT)
+            end
+            Note over Alarm: cyclic: re-armed with its cycle
+            Os->>Pend: Os_RequestReschedule(): PendSV pending
+        end
+    end
+    Pend->>Os: Os_Kernel_Switch(): highest-priority READY task
+    Os->>Bsw: dispatch (priority 2)
+    Bsw->>Os: TerminateTask()
+    Pend->>Os: Os_Kernel_Switch()
+    Os->>App: dispatch (priority 1)
+    App->>Dio: Dio_FlipChannel(DIO_LED_GREEN)
+    Dio->>Dio: read ODR + write BSRR under SchM
+    App->>Os: TerminateTask()
+    Os->>Os: nothing ready: idle context, Os_Port_Idle() (WFI)

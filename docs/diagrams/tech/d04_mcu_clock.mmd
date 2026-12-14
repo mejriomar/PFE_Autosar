@@ -1,0 +1,34 @@
+sequenceDiagram
+    autonumber
+    participant E as EcuM
+    participant U as Mcu
+    participant L as ST LL (rcc / flash)
+    participant D as Det
+    E->>U: Mcu_InitClock(DEFAULT)
+    U->>L: LL_RCC_HSE_Enable()
+    loop bounded wait (MCU_TIMEOUT_LOOPS)
+        U->>L: LL_RCC_HSE_IsReady()
+    end
+    opt HSE never ready
+        U->>D: MCU_E_TIMEOUT
+        U-->>E: E_NOT_OK
+    end
+    U->>L: LL_RCC_PSIS_IsReady() / PSIK_IsReady()
+    Note right of U: must be 0, otherwise MCU_E_SEQUENCE
+    U->>L: LL_RCC_ConfigPSI(144 MHz, ref 24 MHz, source HSE)
+    U->>L: LL_FLASH_SetLatency(4 WS)
+    loop LL_FLASH_GetLatency() == 4 WS ?
+        U->>L: LL_FLASH_GetLatency()
+    end
+    U->>L: LL_FLASH_SetProgrammingDelay(2)
+    U->>L: LL_RCC_PSIS_Enable()
+    U-->>E: E_OK
+    E->>U: Mcu_GetPllStatus()
+    U->>L: LL_RCC_PSIS_IsReady()
+    E->>U: Mcu_DistributePllClock()
+    U->>L: AHB, APB1, APB2, APB3 prescalers = /1
+    U->>L: LL_RCC_SetSysClkSource(PSIS)
+    loop GetSysClkSource() == PSIS ?
+        U->>L: LL_RCC_GetSysClkSource()
+    end
+    U-->>E: E_OK (SYSCLK = 144 MHz)
