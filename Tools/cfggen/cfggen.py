@@ -492,6 +492,21 @@ def build_os(cfg, mcu_model, rep):
                 continue
             if cb not in callbacks:
                 callbacks.append(cb)
+        target_idx = 0
+        if action == "increment_counter":
+            tname = a.get("target_counter")
+            if tname not in counter_idx:
+                rep.error("OS_ALARM_TARGET_UNKNOWN",
+                          f"alarm '{name}': increment_counter needs a known 'target_counter'")
+                continue
+            if counters[counter_idx[tname]]["hardware"] or counter_idx[tname] == 0:
+                rep.error("OS_ALARM_TARGET_HARDWARE",
+                          f"alarm '{name}': counter '{tname}' is driven by hardware, "
+                          f"only software counters can be incremented")
+                continue
+            target_idx = counter_idx[tname]
+        if action != "increment_counter" and a.get("target_counter"):
+            rep.error("OS_ALARM_TARGET", f"alarm '{name}': 'target_counter' only applies to increment_counter")
         if action != "set_event" and a.get("event"):
             rep.error("OS_ALARM_EVENT", f"alarm '{name}': 'event' only applies to set_event")
         autostart = a.get("autostart", False)
@@ -506,12 +521,27 @@ def build_os(cfg, mcu_model, rep):
                 rep.error("OS_ALARM_RANGE",
                           f"alarm '{name}': cycle outside [{ctr['min_cycle']}, {ctr['max']}]")
         alarms.append({"name": name, "action": action, "task": task or "INVALID_TASK",
-                       "event_mask": ev_mask, "callback": cb, "offset": a.get("offset", 0),
+                       "event_mask": ev_mask, "target": target_idx, "callback": cb, "offset": a.get("offset", 0),
                        "cycle": a.get("cycle", 0), "counter_idx": counter_idx[cname],
                        "autostart": ("OS_AUTOSTART_RELATIVE" if kind == "relative"
                                      else "OS_AUTOSTART_ABSOLUTE") if autostart
                                      else "OS_AUTOSTART_NONE",
                        "app_mask": mode_mask(a.get("app_modes"), f"alarm '{name}'")})
+    # an alarm that increments a counter must not close a loop (A -> B -> A would never end)
+    edges = {}
+    for al in alarms:
+        if al["action"] == "increment_counter":
+            edges.setdefault(al["counter_idx"], set()).add(al["target"])
+    def _reaches(src, dst, seen):
+        if src == dst:
+            return True
+        seen.add(src)
+        return any(_reaches(n, dst, seen) for n in edges.get(src, ()) if n not in seen)
+    for src, dsts in edges.items():
+        if any(_reaches(d, src, set()) for d in dsts):
+            rep.error("OS_ALARM_INCREMENT_LOOP",
+                      f"counter '{counters[src]['name']}': alarms increment counters in a loop")
+            break
     # Schedule tables (AUTOSAR OS): expiry points processed from a counter
     tables = []
     eps = []
@@ -539,16 +569,34 @@ def build_os(cfg, mcu_model, rep):
             rep.error("OS_ST_OFFSETS", f"schedule table '{name}': expiry point offsets must be "
                                        f"strictly increasing")
             continue
-        if offsets[-1] >= dur:
+        mn = ctr["min_cycle"]
+        repeating = bool(st.get("repeating", False))
+        final_delay = dur - offsets[-1]
+        if final_delay < 0 or (repeating and final_delay < mn):
+            # SWS_Os_00427: single-shot final delay 0..max; SWS_Os_00444: repeating minCycle..max
             rep.error("OS_ST_FINAL_DELAY",
-                      f"schedule table '{name}': the last expiry point (offset {offsets[-1]}) must be "
-                      f"before the duration {dur} (final delay >= 1)")
+                      f"schedule table '{name}': final delay {final_delay} (duration {dur} - last offset "
+                      f"{offsets[-1]}) must be {'>= ' + str(mn) if repeating else '>= 0'}")
+            continue
+        if offsets[0] != 0 and offsets[0] < mn:
+            rep.error("OS_ST_INITIAL_OFFSET",
+                      f"schedule table '{name}': initial offset must be 0 or >= min_cycle {mn} (SWS_Os_00443)")
+            continue
+        if any(b - a < mn for a, b in zip(offsets, offsets[1:])):
+            rep.error("OS_ST_DELAY",
+                      f"schedule table '{name}': the delay between adjacent expiry points must be "
+                      f">= min_cycle {mn} (SWS_Os_00408)")
+            continue
+        if any(not pt["actions"] for pt in points):
+            rep.error("OS_ST_EMPTY_EP",
+                      f"schedule table '{name}': every expiry point needs at least one action (SWS_Os_00407)")
             continue
         ok = True
         first_ep = len(eps)
         for pt in points:
             first_act = len(actions)
-            for ac in pt["actions"]:
+            # SWS_Os_00412: activations are processed before the events of the same expiry point
+            for ac in sorted(pt["actions"], key=lambda x: x.get("event") is not None):
                 tn = ac["task"]
                 if tn not in task_names:
                     rep.error("ALARM_TASK_UNKNOWN",
@@ -588,7 +636,7 @@ def build_os(cfg, mcu_model, rep):
         if not ok:
             continue
         tables.append({"name": name, "counter_idx": counter_idx[cname], "duration": dur,
-                       "repeating": bool(st.get("repeating", False)),
+                       "repeating": repeating,
                        "ep_first": first_ep, "ep_count": len(points),
                        "autostart": auto_kind, "autostart_start": auto_start,
                        "app_mask": auto_mask})

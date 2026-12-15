@@ -49,6 +49,7 @@ typedef struct
     uint8                action;       /* OS_ACTION_x                                */
     TaskType             task;         /* ActivateTask / SetEvent target             */
     EventMaskType        event;        /* SetEvent mask                              */
+    CounterType          target;       /* IncrementCounter: software counter to increment */
     Os_AlarmCallbackType callback;
     TickType             offset;       /* autostart first expiry                     */
     TickType             cycle;        /* 0 = one shot                               */
@@ -128,6 +129,9 @@ void    Os_SchedTbl_Tick(CounterType counter, TickType value);  /* after a count
 /* ---- Port layer (Os_Port_Stm32.c on target, Test/host on the host) ------- */
 void           Os_Port_InitSysTick(void);
 void           Os_Port_ConfigIsr(sint16 irq, uint8 priority);  /* set priority, enable */
+void           Os_Port_IrqEnable(sint16 irq);
+void           Os_Port_IrqDisable(sint16 irq);
+void           Os_Port_IrqClearPending(sint16 irq);
 void           Os_Port_Idle(void);                  /* sleep until an interrupt  */
 void           Os_Port_RequestSwitch(void);         /* pend the context switch   */
 boolean        Os_Port_InIsr(void);

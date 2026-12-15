@@ -80,6 +80,10 @@ static uint32  Os_SuspendOsSaved;
 
 uint8 Os_ErrorServiceId;
 unsigned long Os_ErrArg[3];
+static ISRType Os_CurIsr = INVALID_ISR;   /* category 2 ISR being executed */
+#if (OS_ISR_COUNT > 0U)
+static boolean Os_IsrSourceEnabled[OS_ISR_COUNT];   /* Enable/DisableInterruptSource state */
+#endif
 static uint8  Os_IsrResTop;            /* last resource held by a category 2 ISR + 1 */
 
 /* Remembers the parameters of the running service for the OSError_* macros.
@@ -110,6 +114,12 @@ StatusType Os_Error(uint8 api, StatusType status, uint8 detId)
     return status;
 }
 
+/* Services that return void must not raise the ErrorHook (SWS_Os_00367): development error to Det only. */
+static void Os_DetOnly(uint8 api, uint8 detId)
+{
+    OS_DET(api, detId);
+}
+
 static uint8 Os_DetFor(StatusType status)
 {
     switch (status)
@@ -124,6 +134,7 @@ static uint8 Os_DetFor(StatusType status)
         case E_OS_DISABLEDINT: return OS_E_DISABLEDINT;
         case E_OS_MISSINGEND:  return OS_E_MISSINGEND;
         case E_OS_STACKFAULT:  return OS_E_STACKFAULT;
+        case E_OS_ILLEGAL_ADDRESS: return OS_E_POINTER;
         default:               return OS_E_VALUE;
     }
 }
@@ -371,6 +382,7 @@ void Os_InitObjects(void)
         Os_Res[i].savedMask = 0U;
     }
     Os_IsrResTop       = 0U;
+    Os_CurIsr          = INVALID_ISR;
     Os_Running         = OS_IDLE;
     Os_Leave           = FALSE;
     Os_Dead            = FALSE;
@@ -389,7 +401,7 @@ void StartOS(AppModeType Mode)
 
     if (Mode >= OS_APPMODE_COUNT)
     {
-        (void)Os_Error(OSServiceId_StartOS, E_OS_VALUE, OS_E_VALUE);
+        Os_DetOnly(OSServiceId_StartOS, OS_E_VALUE);      /* StartOS returns void: no ErrorHook */
         ShutdownOS(E_OS_VALUE);
         return;
     }
@@ -418,6 +430,7 @@ void StartOS(AppModeType Mode)
     for (i = 0U; i < OS_ISR_COUNT; i++)
     {
         Os_Port_ConfigIsr(Os_IsrConfig[i].irq, Os_IsrConfig[i].priority);
+        Os_IsrSourceEnabled[i] = TRUE;
     }
 #endif
 
@@ -614,7 +627,7 @@ StatusType GetTaskID(TaskRefType TaskID)
     OS_ARGS(TaskID, 0, 0);
     if (TaskID == NULL_PTR)
     {
-        return Os_Error(OSServiceId_GetTaskID, E_OS_VALUE, OS_E_POINTER);
+        return Os_Error(OSServiceId_GetTaskID, E_OS_ILLEGAL_ADDRESS, OS_E_POINTER);
     }
     *TaskID = (Os_Running == OS_IDLE) ? INVALID_TASK : Os_Running;
     return E_OK;
@@ -629,7 +642,7 @@ StatusType GetTaskState(TaskType TaskID, TaskStateRefType State)
     }
     if (State == NULL_PTR)
     {
-        return Os_Error(OSServiceId_GetTaskState, E_OS_VALUE, OS_E_POINTER);
+        return Os_Error(OSServiceId_GetTaskState, E_OS_ILLEGAL_ADDRESS, OS_E_POINTER);
     }
     *State = Os_Tcb[TaskID].state;
     return E_OK;
@@ -743,9 +756,19 @@ StatusType ReleaseResource(ResourceType ResID)
     return E_OK;
 }
 
+/* Start of a category 2 ISR (called by the generated wrapper). Returns the ISR that was
+ * running (INVALID_ISR for none) because category 2 ISRs can nest. */
+ISRType Os_Isr2_Enter(ISRType id)
+{
+    ISRType previous = Os_CurIsr;
+
+    Os_CurIsr = id;
+    return previous;
+}
+
 /* End of a category 2 ISR (called by the generated wrapper): OSEK 13.3 / 14.2.3.
  * An ISR must not end with a resource held or with interrupts still disabled. */
-void Os_Isr2_Exit(void)
+void Os_Isr2_Exit(ISRType previous)
 {
     boolean leaked = FALSE;
     boolean masked = FALSE;
@@ -785,6 +808,7 @@ void Os_Isr2_Exit(void)
     {
         (void)Os_Fail(OSServiceId_Isr, E_OS_DISABLEDINT);
     }
+    Os_CurIsr = previous;
 }
 
 /* ------------------------------------------------------------------- events */
@@ -862,7 +886,7 @@ StatusType GetEvent(TaskType TaskID, EventMaskRefType Event)
     }
     if (Event == NULL_PTR)
     {
-        return Os_Error(OSServiceId_GetEvent, E_OS_VALUE, OS_E_POINTER);
+        return Os_Error(OSServiceId_GetEvent, E_OS_ILLEGAL_ADDRESS, OS_E_POINTER);
     }
     if ((Os_TaskConfig[TaskID].flags & OS_TASKFLAG_EXTENDED) == 0U)
     {
@@ -951,7 +975,7 @@ void ResumeAllInterrupts(void)
 {
     if (Os_SuspendAllCnt == 0U)
     {
-        (void)Os_Error(OSServiceId_ResumeAllInterrupts, E_OS_STATE, OS_E_STATE);
+        Os_DetOnly(OSServiceId_ResumeAllInterrupts, OS_E_STATE);   /* SWS_Os_00092: service not performed */
         return;
     }
     Os_SuspendAllCnt--;
@@ -980,7 +1004,7 @@ void ResumeOSInterrupts(void)
 {
     if (Os_SuspendOsCnt == 0U)
     {
-        (void)Os_Error(OSServiceId_ResumeOSInterrupts, E_OS_STATE, OS_E_STATE);
+        Os_DetOnly(OSServiceId_ResumeOSInterrupts, OS_E_STATE);
         return;
     }
     Os_SuspendOsCnt--;
@@ -990,3 +1014,101 @@ void ResumeOSInterrupts(void)
         Os_RequestReschedule();
     }
 }
+
+/* ------------------------------------------------- ISR identification / sources */
+ISRType GetISRID(void)
+{
+    return Os_CurIsr;                    /* INVALID_ISR outside a category 2 ISR (SWS_Os_00263/00264) */
+}
+
+boolean isOsStarted(void)
+{
+    return Os_Started;
+}
+
+#if (OS_ISR_COUNT > 0U)
+/* ISRID must name a category 2 ISR (SWS_Os_00808); these services are called from tasks or category 2 ISRs */
+static StatusType Os_IsrSourceCheck(ISRType id, uint8 api)
+{
+    OS_ARGS(id, 0, 0);
+    if ((id >= OS_ISR_COUNT) || (Os_IsrConfig[id].category != 2U))
+    {
+        return Os_Fail(api, E_OS_ID);
+    }
+    return E_OK;
+}
+
+StatusType EnableInterruptSource(ISRType ISRID, boolean ClearPending)
+{
+    StatusType st = Os_IsrSourceCheck(ISRID, OSServiceId_EnableInterruptSource);
+
+    if (st != E_OK)
+    {
+        return st;
+    }
+    if (Os_IsrSourceEnabled[ISRID] == TRUE)
+    {
+        OS_ARGS(ISRID, 0, 0);
+        return Os_Fail(OSServiceId_EnableInterruptSource, E_OS_NOFUNC);   /* SWS_Os_00809 */
+    }
+    Os_IsrSourceEnabled[ISRID] = TRUE;
+    if (ClearPending == TRUE)
+    {
+        Os_Port_IrqClearPending(Os_IsrConfig[ISRID].irq);
+    }
+    Os_Port_IrqEnable(Os_IsrConfig[ISRID].irq);
+    return E_OK;
+}
+
+StatusType DisableInterruptSource(ISRType ISRID)
+{
+    StatusType st = Os_IsrSourceCheck(ISRID, OSServiceId_DisableInterruptSource);
+
+    if (st != E_OK)
+    {
+        return st;
+    }
+    if (Os_IsrSourceEnabled[ISRID] == FALSE)
+    {
+        OS_ARGS(ISRID, 0, 0);
+        return Os_Fail(OSServiceId_DisableInterruptSource, E_OS_NOFUNC);  /* SWS_Os_00809 */
+    }
+    Os_IsrSourceEnabled[ISRID] = FALSE;
+    Os_Port_IrqDisable(Os_IsrConfig[ISRID].irq);
+    return E_OK;
+}
+
+StatusType ClearPendingInterrupt(ISRType ISRID)
+{
+    StatusType st = Os_IsrSourceCheck(ISRID, OSServiceId_ClearPendingInterrupt);
+
+    if (st != E_OK)
+    {
+        return st;
+    }
+    Os_Port_IrqClearPending(Os_IsrConfig[ISRID].irq);
+    return E_OK;
+}
+#else
+StatusType EnableInterruptSource(ISRType ISRID, boolean ClearPending)
+{
+    OS_ARGS(ISRID, 0, 0);
+    (void)ISRID;
+    (void)ClearPending;
+    return Os_Fail(OSServiceId_EnableInterruptSource, E_OS_ID);
+}
+
+StatusType DisableInterruptSource(ISRType ISRID)
+{
+    OS_ARGS(ISRID, 0, 0);
+    (void)ISRID;
+    return Os_Fail(OSServiceId_DisableInterruptSource, E_OS_ID);
+}
+
+StatusType ClearPendingInterrupt(ISRType ISRID)
+{
+    OS_ARGS(ISRID, 0, 0);
+    (void)ISRID;
+    return Os_Fail(OSServiceId_ClearPendingInterrupt, E_OS_ID);
+}
+#endif

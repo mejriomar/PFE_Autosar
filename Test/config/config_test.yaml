@@ -57,6 +57,7 @@ os:
     - {name: AL_SW_CB,    action: callback, callback: Test_AlarmCb, counter: CNT_SW, offset: 1, cycle: 0}
     - {name: AL_SW_TASK,  task: TASK_HIGH, counter: CNT_SW, offset: 1, cycle: 0}
     - {name: AL_AUTO_REL, task: TASK_MID, offset: 3, cycle: 3, autostart: true, app_modes: [MODE_TEST]}
+    - {name: AL_INC,      action: increment_counter, target_counter: CNT_SW}
     - {name: AL_AUTO_ABS, task: TASK_MID, offset: 50, cycle: 0, autostart: true, autostart_type: absolute, app_modes: [MODE_TEST]}
   schedule_tables:
     - name: ST_A
@@ -79,3 +80,12 @@ os:
       autostart: {type: relative, start: 2, app_modes: [MODE_ST]}
       expiry_points:
         - {offset: 0, actions: [{task: TASK_MID}]}
+    - name: ST_Z
+      duration: 4
+      expiry_points:
+        - {offset: 1, actions: [{task: TASK_HIGH}]}
+        - {offset: 4, actions: [{task: TASK_LOW}]}
+    - name: ST_ORD
+      duration: 3
+      expiry_points:
+        - {offset: 1, actions: [{task: TASK_EXT, event: EV_A}, {task: TASK_EXT}]}

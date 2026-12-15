@@ -87,6 +87,10 @@ void Os_Port_ConfigIsr(sint16 irq, uint8 priority)
     NVIC_EnableIRQ((IRQn_Type)irq);
 }
 
+void Os_Port_IrqEnable(sint16 irq)       { NVIC_EnableIRQ((IRQn_Type)irq); }
+void Os_Port_IrqDisable(sint16 irq)      { NVIC_DisableIRQ((IRQn_Type)irq); }
+void Os_Port_IrqClearPending(sint16 irq) { NVIC_ClearPendingIRQ((IRQn_Type)irq); }
+
 void Os_Port_EnterIdle(void)
 {
     /* ST's startup sets PSPLIM to the main-stack limit (top of RAM). Task and idle

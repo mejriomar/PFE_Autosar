@@ -180,6 +180,10 @@ void Os_IncrementCounter(CounterType counter)
                 api = OSServiceId_SetEvent;
                 st  = Os_SetEventInternal(a->task, a->event, api);
             }
+            else if (a->action == OS_ACTION_INCREMENT)
+            {
+                Os_IncrementCounter(a->target);   /* SWS_Os_00301: alarm action IncrementCounter */
+            }
             else
             {
                 a->callback();
@@ -212,7 +216,7 @@ StatusType GetCounterValue(CounterType CounterID, TickRefType Value)
     }
     if (Value == NULL_PTR)
     {
-        return Os_Error(OSServiceId_GetCounterValue, E_OS_VALUE, OS_E_POINTER);
+        return Os_Error(OSServiceId_GetCounterValue, E_OS_ILLEGAL_ADDRESS, OS_E_POINTER);
     }
     SchM_Enter_Os_OS_EXCLUSIVE_AREA_0();
     *Value = Os_CounterValue[CounterID];
@@ -231,7 +235,7 @@ StatusType GetElapsedValue(CounterType CounterID, TickRefType Value, TickRefType
     }
     if ((Value == NULL_PTR) || (ElapsedValue == NULL_PTR))
     {
-        return Os_Error(OSServiceId_GetElapsedValue, E_OS_VALUE, OS_E_POINTER);
+        return Os_Error(OSServiceId_GetElapsedValue, E_OS_ILLEGAL_ADDRESS, OS_E_POINTER);
     }
     max = Os_CounterConfig[CounterID].maxAllowed;
     if (*Value > max)
@@ -257,7 +261,7 @@ StatusType GetAlarmBase(AlarmType AlarmID, AlarmBaseRefType Info)
     }
     if (Info == NULL_PTR)
     {
-        return Os_Error(OSServiceId_GetAlarmBase, E_OS_VALUE, OS_E_POINTER);
+        return Os_Error(OSServiceId_GetAlarmBase, E_OS_ILLEGAL_ADDRESS, OS_E_POINTER);
     }
     c = &Os_CounterConfig[Os_AlarmConfig[AlarmID].counter];
     Info->maxallowedvalue = c->maxAllowed;
@@ -278,7 +282,7 @@ StatusType GetAlarm(AlarmType AlarmID, TickRefType Tick)
     }
     if (Tick == NULL_PTR)
     {
-        return Os_Error(OSServiceId_GetAlarm, E_OS_VALUE, OS_E_POINTER);
+        return Os_Error(OSServiceId_GetAlarm, E_OS_ILLEGAL_ADDRESS, OS_E_POINTER);
     }
     c = &Os_CounterConfig[Os_AlarmConfig[AlarmID].counter];
 

@@ -16,6 +16,7 @@ extern uint32   SchM_Test_Primask;
 extern unsigned Host_SysTickInitCount, Host_IdleCount, Host_SwitchCount;
 extern unsigned Host_ShutdownCount, Host_LastShutdownError, Host_InIsr;
 extern unsigned Host_IsrConfigCount, Host_LastIrqPriority, Host_OsMasked;
+extern unsigned Host_IrqEnableCount, Host_IrqDisableCount, Host_IrqClearCount;
 extern int      Host_LastIrq;
 DeclareTask(TASK_HIGH);                                   /* OSEK 13.2.2: must be a valid declaration */
 DeclareResource(RES_ISR);
@@ -254,8 +255,8 @@ static void test_invalid_ids_and_levels(void)
     CHECK_EQ(ActivateTask(OS_TASK_COUNT), E_OS_ID);
     expect_last_det(OSServiceId_ActivateTask, OS_E_ID);
     CHECK_EQ(GetTaskState(OS_TASK_COUNT, &st), E_OS_ID);
-    CHECK_EQ(GetTaskState(OS_TASK_INIT, NULL_PTR), E_OS_VALUE);
-    CHECK_EQ(GetTaskID(NULL_PTR), E_OS_VALUE);
+    CHECK_EQ(GetTaskState(OS_TASK_INIT, NULL_PTR), E_OS_ILLEGAL_ADDRESS);
+    CHECK_EQ(GetTaskID(NULL_PTR), E_OS_ILLEGAL_ADDRESS);
     CHECK_EQ(GetTaskID(&id), E_OK);
     CHECK_EQ(id, INVALID_TASK);                               /* idle: no task running */
     CHECK_EQ(TerminateTask(), E_OS_CALLEVEL);
@@ -322,7 +323,7 @@ static void test_events(void)
     CHECK_EQ(SetEvent(OS_TASK_COUNT, EV_A), E_OS_ID);
     CHECK_EQ(GetEvent(TASK_EXT, &ev), E_OS_STATE);
     CHECK_EQ(GetEvent(TASK_LOW, &ev), E_OS_ACCESS);
-    CHECK_EQ(GetEvent(TASK_EXT, NULL_PTR), E_OS_VALUE);
+    CHECK_EQ(GetEvent(TASK_EXT, NULL_PTR), E_OS_ILLEGAL_ADDRESS);
 
     CHECK_EQ(ActivateTask(TASK_EXT), E_OK);
     CHECK(log_is("e"));
@@ -495,7 +496,7 @@ static void test_counters_and_alarms(void)
     setup();
     CHECK_EQ(GetCounterValue(CNT_SW, &v), E_OK);
     CHECK_EQ(v, 0U);
-    CHECK_EQ(GetCounterValue(CNT_SW, NULL_PTR), E_OS_VALUE);
+    CHECK_EQ(GetCounterValue(CNT_SW, NULL_PTR), E_OS_ILLEGAL_ADDRESS);
     CHECK_EQ(GetCounterValue(OS_COUNTER_COUNT, &v), E_OS_ID);
     CHECK_EQ(IncrementCounter(OS_COUNTER_SYSTEM), E_OS_ID);   /* hardware counter */
     CHECK_EQ(IncrementCounter(OS_COUNTER_COUNT), E_OS_ID);
@@ -550,7 +551,7 @@ static void test_counters_and_alarms(void)
     CHECK_EQ(v, 1U);
     v = 10U;
     CHECK_EQ(GetElapsedValue(CNT_SW, &v, &e), E_OS_VALUE);
-    CHECK_EQ(GetElapsedValue(CNT_SW, NULL_PTR, &e), E_OS_VALUE);
+    CHECK_EQ(GetElapsedValue(CNT_SW, NULL_PTR, &e), E_OS_ILLEGAL_ADDRESS);
 
     /* absolute cyclic alarm: expiry 8, then (8 + 5) mod 10 = 3, 8, 3, 8 */
     setup();
@@ -659,10 +660,10 @@ static void test_interrupt_control(void)
     ResumeOSInterrupts();
     CHECK_EQ(errorCalls, 0);
     ResumeAllInterrupts();                                    /* unbalanced */
-    CHECK_EQ(errorCalls, 1);
+    CHECK_EQ(errorCalls, 0);                                  /* void service: no ErrorHook (SWS_Os_00367) */
     expect_last_det(OSServiceId_ResumeAllInterrupts, OS_E_STATE);
     ResumeOSInterrupts();
-    CHECK_EQ(errorCalls, 2);
+    CHECK_EQ(errorCalls, 0);
 }
 
 static void test_isr_context(void)
@@ -871,7 +872,7 @@ static void test_schedule_tables(void)
     CHECK_EQ(StartScheduleTableRel(0x77U, 1U), E_OS_ID);
     CHECK_EQ(StartScheduleTableRel(ST_A, 0U), E_OS_VALUE);
     CHECK_EQ(StopScheduleTable(ST_A), E_OS_NOFUNC);
-    CHECK_EQ(GetScheduleTableStatus(ST_A, NULL_PTR), E_OS_VALUE);
+    CHECK_EQ(GetScheduleTableStatus(ST_A, NULL_PTR), E_OS_ILLEGAL_ADDRESS);
     CHECK_EQ(GetScheduleTableStatus(0x77U, &s), E_OS_ID);
     CHECK_EQ(GetScheduleTableStatus(ST_A, &s), E_OK);
     CHECK_EQ(s, SCHEDULETABLE_STOPPED);
@@ -955,6 +956,122 @@ static void test_schedule_tables(void)
     CHECK_EQ(lastErrorService, OSServiceId_StartScheduleTableRel);
 }
 
+static ISRType isrIdSeen = 0x55U;
+static void isr_reads_id(void) { isrIdSeen = GetISRID(); }
+static boolean startedInHook = TRUE;
+static void hook_reads_started(void) { startedInHook = isOsStarted(); }
+
+/* Identifiers and services that AUTOSAR OS SWS R26-11 requires in every scalability class */
+static void test_sc1_services(void)
+{
+    TickType cnt = 0U;
+
+    /* SWS chapter 8.4: service identifiers (the SWS gives none to the OSEK services) */
+    CHECK_EQ(OSServiceId_GetISRID, 0x01U);
+    CHECK_EQ(OSServiceId_StartScheduleTableRel, 0x07U);
+    CHECK_EQ(OSServiceId_StartScheduleTableAbs, 0x08U);
+    CHECK_EQ(OSServiceId_StopScheduleTable, 0x09U);
+    CHECK_EQ(OSServiceId_NextScheduleTable, 0x0AU);
+    CHECK_EQ(OSServiceId_GetScheduleTableStatus, 0x0EU);
+    CHECK_EQ(OSServiceId_IncrementCounter, 0x0FU);
+    CHECK_EQ(OSServiceId_GetCounterValue, 0x10U);
+    CHECK_EQ(OSServiceId_GetElapsedValue, 0x11U);
+    CHECK_EQ(OSServiceId_DisableInterruptSource, 0x30U);
+    CHECK_EQ(OSServiceId_EnableInterruptSource, 0x31U);
+    CHECK_EQ(OSServiceId_ClearPendingInterrupt, 0x32U);
+    CHECK_EQ(OSServiceId_isOsStarted, 0x36U);
+    CHECK(OSServiceId_ActivateTask >= 0x40U);
+
+    /* isOsStarted: FALSE inside StartupHook, TRUE afterwards */
+    StartupBody = hook_reads_started;
+    startedInHook = TRUE;
+    setup();
+    StartupBody = NULL_PTR;
+    CHECK_EQ(startedInHook, FALSE);
+    CHECK_EQ(isOsStarted(), TRUE);
+
+    /* GetISRID: INVALID_ISR outside a category 2 ISR, the ISR identifier inside */
+    CHECK_EQ(GetISRID(), INVALID_ISR);
+    IsrBody = isr_reads_id;
+    Host_InIsr = 1U;
+    EXTI0_IRQHandler();
+    Host_InIsr = 0U;
+    CHECK_EQ(isrIdSeen, ISRID_Isr_Cat2);
+    CHECK_EQ(GetISRID(), INVALID_ISR);                        /* restored at the ISR exit */
+
+    /* Enable/DisableInterruptSource, ClearPendingInterrupt (SWS 7.14) */
+    setup();
+    CHECK_EQ(EnableInterruptSource(ISRID_Isr_Cat2, FALSE), E_OS_NOFUNC);   /* enabled by StartOS */
+    CHECK_EQ(lastErrorService, OSServiceId_EnableInterruptSource);
+    CHECK_EQ(DisableInterruptSource(ISRID_Isr_Cat2), E_OK);
+    CHECK_EQ(Host_IrqDisableCount, 1U);
+    CHECK_EQ(DisableInterruptSource(ISRID_Isr_Cat2), E_OS_NOFUNC);         /* no nesting */
+    CHECK_EQ(ClearPendingInterrupt(ISRID_Isr_Cat2), E_OK);
+    CHECK_EQ(Host_IrqClearCount, 1U);
+    CHECK_EQ(EnableInterruptSource(ISRID_Isr_Cat2, TRUE), E_OK);
+    CHECK_EQ(Host_IrqEnableCount, 1U);
+    CHECK_EQ(Host_IrqClearCount, 2U);                         /* ClearPending = TRUE also clears the flag */
+    CHECK_EQ(DisableInterruptSource(ISRID_Isr_Cat2), E_OK);
+    CHECK_EQ(EnableInterruptSource(ISRID_Isr_Cat2, FALSE), E_OK);
+    CHECK_EQ(Host_IrqClearCount, 2U);
+    CHECK_EQ(DisableInterruptSource(0x77U), E_OS_ID);
+    CHECK_EQ(EnableInterruptSource(ISRID_EXTI1_IRQHandler, FALSE), E_OS_ID);   /* category 1: not valid */
+    CHECK_EQ(ClearPendingInterrupt(ISRID_EXTI1_IRQHandler), E_OS_ID);
+
+    /* SWS_Os_00301: alarm action IncrementCounter on a software counter */
+    setup();
+    CHECK_EQ(SetRelAlarm(AL_INC, 2U, 0U), E_OK);
+    Os_IncrementCounter(OS_COUNTER_SYSTEM);
+    CHECK_EQ(GetCounterValue(CNT_SW, &cnt), E_OK);
+    CHECK_EQ(cnt, 0U);
+    Os_IncrementCounter(OS_COUNTER_SYSTEM);
+    CHECK_EQ(GetCounterValue(CNT_SW, &cnt), E_OK);
+    CHECK_EQ(cnt, 1U);
+    CHECK_EQ(IncrementCounter(OS_COUNTER_SYSTEM), E_OS_ID);   /* hardware counter */
+    CHECK_EQ(IncrementCounter(0x77U), E_OS_ID);
+
+    /* SWS_Os_00427: a single-shot table may have a final delay of 0 (last offset == duration) */
+    setup();
+    Body[TASK_HIGH] = mark_h; Body[TASK_LOW] = mark_l;
+    CHECK_EQ(StartScheduleTableRel(ST_Z, 1U), E_OK);          /* start 1, EP at 2 and 5 */
+    {
+        ScheduleTableStatusType s = 0xFFU;
+        int i;
+
+        for (i = 0; i < 4; i++) { Os_IncrementCounter(OS_COUNTER_SYSTEM); }
+        (void)GetScheduleTableStatus(ST_Z, &s);
+        CHECK_EQ(s, SCHEDULETABLE_RUNNING);
+        Os_IncrementCounter(OS_COUNTER_SYSTEM);               /* tick 5: last EP and end together */
+        (void)GetScheduleTableStatus(ST_Z, &s);
+        CHECK_EQ(s, SCHEDULETABLE_STOPPED);
+        CHECK(log_is("hl"));
+    }
+
+    /* SWS_Os_00412: activation before the events of the same expiry point (the generator orders them) */
+    setup();
+    Body[TASK_EXT] = ext_waits;
+    CHECK_EQ(StartScheduleTableRel(ST_ORD, 1U), E_OK);
+    Os_IncrementCounter(OS_COUNTER_SYSTEM);
+    Os_IncrementCounter(OS_COUNTER_SYSTEM);
+    CHECK(log_is("eE"));
+    CHECK_EQ(errorCalls, 0);
+}
+
+/* SWS_Os_00299: the interrupt services work before StartOS and after ShutdownOS */
+static void test_interrupt_services_outside_os(void)
+{
+    SchM_Test_Primask = 0U;
+    DisableAllInterrupts();
+    EnableAllInterrupts();
+    SuspendAllInterrupts();
+    SuspendAllInterrupts();
+    ResumeAllInterrupts();
+    ResumeAllInterrupts();
+    SuspendOSInterrupts();
+    ResumeOSInterrupts();
+    CHECK_EQ(SchM_Test_Primask, 0U);
+}
+
 static void test_stack_monitoring(void)
 {
     setup();
@@ -976,6 +1093,7 @@ static void test_stack_monitoring(void)
 
 int main(void)
 {
+    RUN(test_interrupt_services_outside_os);            /* before the first StartOS */
     RUN(test_start);
     RUN(test_preemption);
     RUN(test_priority_and_fifo);
@@ -998,6 +1116,8 @@ int main(void)
     RUN(test_isr_objects);
     RUN(test_startup_order_and_macros);
     RUN(test_schedule_tables);
+    RUN(test_sc1_services);
+    RUN(test_interrupt_services_outside_os);            /* after ShutdownOS */
     RUN(test_stack_monitoring);
     return UT_RESULT();
 }

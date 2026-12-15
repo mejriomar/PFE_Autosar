@@ -12,8 +12,8 @@ The RS contains 40 requirements: 27 for a single-core OS and 13 multi-core (sect
 
 | Status | Single-core (27) | Multi-core (13) |
 |---|---|---|
-| Covered | 5 | 0 |
-| Partially covered | 10 | 0 |
+| Covered | 7 | 0 |
+| Partially covered | 8 | 0 |
 | Not covered | 12 | 13 (not applicable: one core) |
 
 ## 2. Requirement by requirement (single core)
@@ -24,7 +24,7 @@ Legend - Feasibility: **E** easy (days), **M** medium (1-2 weeks), **H** heavy (
 |---|---|---|---|---|
 | SRS_Os_00097 | API backward compatible with OSEK OS | Covered (core) | Tasks, events, resources, counters, alarms, hooks, interrupt control, app modes. To check: full OSEK service list and error codes against ISO 17356-3 | E (check) |
 | SRS_Os_11001 | Partitions / OS-Applications (fault containment) | Not covered | No OS-Application object in the YAML/OS | M for the object model and ownership; H for real isolation |
-| SRS_Os_11018 | Interrupt mask functions before StartOS and after ShutdownOS | Partial | The services exist; behaviour before StartOS / after ShutdownOS is not tested | E |
+| SRS_Os_11018 | Interrupt mask functions before StartOS and after ShutdownOS | Covered | Tested before the first StartOS and after ShutdownOS (SWS_Os_00299) | done |
 | SRS_Os_11019 | OS generator creates the interrupt vector table | Partial | cfggen knows ISR objects (`isrs:`) and generates the vector handler wrappers and NVIC setup; the vector table itself still comes from the ST startup file (weak aliases) | E-M: generate the table |
 | SRS_Os_00098 | Statically configured schedule tables | Covered | `schedule_tables:` in the YAML (counter, duration, repeating, expiry points with task/event actions, autostart). StartScheduleTableRel/Abs, StopScheduleTable, GetScheduleTableStatus. Host tests + example 17 | done |
 | SRS_Os_00099 | Switching between schedule tables | Covered | NextScheduleTable (chain at the end of the duration, replace, cancel by StopScheduleTable). Host tests + example 17 | done |
@@ -43,7 +43,7 @@ Legend - Feasibility: **E** easy (days), **M** medium (1-2 weeks), **H** heavy (
 | SRS_Os_11013 | Notify protection errors at runtime | Partial | Stack fault goes to ErrorHook + shutdown. No `ProtectionHook`, no mapping of fault exceptions (Usage/Mem/Bus/HardFault) | E: add ProtectionHook and route faults to it |
 | SRS_Os_11014 | Error reaction at OS-, application- and task-level, selectable | Partial | Only OS level (shutdown). No "terminate the task" reaction | E for task level; application level needs 11001 |
 | SRS_Os_11020 | Standard interface to tick a software counter | Covered | `IncrementCounter` (service) and `Os_IncrementCounter` (port tick) | - |
-| SRS_Os_11021 | Cascade several software counters from one hardware counter | Partial | Several counters work; the cascade must be written by hand in a callback. No `ALARM_ACTION incrementcounter` | E: add the action type in schema, generator and kernel |
+| SRS_Os_11021 | Cascade several software counters from one hardware counter | Covered | Alarm action `increment_counter` (`target_counter:`) in schema, generator and kernel; loops refused by the generator; host test | done |
 | SRS_Os_11016 | Scalability classes SC1 to SC4 configurable by the generator | Partial | We are below SC1 (no schedule tables). Features can be switched off (alarms optional, stack check), but there is no SC selection | SC1: E-M (after schedule tables); SC2: M-H; SC3/SC4: H |
 | SRS_Os_11022 | Terminate an OS-Application as a unit | Not covered | Depends on 11001 (TerminateApplication, release of resources, disabling its ISRs) | M after 11001 |
 | SRS_Os_12001 | Generate an ARTI module description file | Not covered | cfggen could emit it, no such template | M |
@@ -58,7 +58,7 @@ The NUCLEO-C562RE has one Cortex-M33 core, so these cannot be implemented or tes
 ## 4. What can we cover, in which order
 
 1. **Close SC1**: schedule tables (00098, 00099) are done; remaining: a generated vector table (11019), interrupt control before StartOS / after ShutdownOS tested (11018), complete call-context checks (11009).
-2. **Cheap protection gains** (no MPU, a few days): hardware stack limit with PSPLIM per task (11003), ProtectionHook plus fault-exception routing (11013), task-level error reaction (11014), `incrementcounter` alarm action (11021), formal scalability switches (11012).
+2. **Cheap protection gains** (no MPU, a few days): hardware stack limit with PSPLIM per task (11003), ProtectionHook plus fault-exception routing (11013), task-level error reaction (11014), formal scalability switches (11012).
 3. **Tooling** (medium): ARTI/ORTI generation and trace hooks (12001-12003).
 4. **SC2 (timing protection)**: arrival rate and execution budget (11008), then deferrable server (13000).
 5. **SC3/SC4 (heavy, only if the PFE needs it)**: OS-Applications (11001, 11010, 11022), MPU memory protection (11005, 11000), unprivileged tasks (11011). Needs an MPU check on the STM32C562, a privileged/unprivileged split and an SVC-based service interface.

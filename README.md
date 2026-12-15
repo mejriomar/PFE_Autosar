@@ -50,12 +50,12 @@ Expected behaviour: the green LED LD1 toggles every 100 ms.
 
 ## Deviations from AUTOSAR (accepted)
 - `Dio_Init` exists (AUTOSAR has none); no Dio ports or groups in v0.
-- Os: SC1 subset only (schedule tables without synchronisation; no OS-Applications, protection, multicore); service ids are the project's own.
+- Os: SC1 subset only (schedule tables without synchronisation; no OS-Applications, protection, multicore); service ids follow the SWS R26-11 for the AUTOSAR services (`docs/Os_SWS_Conformity.md`).
 - The Port module enables the GPIO clock. The names `Mcu_GetPllStatus`/`DistributePllClock` designate the PSI here.
 - No RTE, no Com, no formal category 1/2 ISRs.
 
 ## Known limits - to verify
-- **The firmware has been flashed and the LED blinks, but most features have only been verified off-target.** The code compiles (`-Werror`) and the tests pass on a PC: the real ST header and the real LL functions are compiled on the PC, with the peripherals redirected to RAM instances (`Test/host/stub`). 6 C suites (516 checks) + 10 generator tests. The OS examples also run on a simulated Cortex-M33 (QEMU). Preemption (PendSV) and the examples should be validated on the board.
+- **The firmware runs on the board (LED blinks, examples 15-17 checked); the other features were verified on a PC and in QEMU.** The code compiles (`-Werror`) and the tests pass on a PC: the real ST header and the real LL functions are compiled on the PC, with the peripherals redirected to RAM instances (`Test/host/stub`). 6 C suites (571 checks) + 10 generator tests. The OS examples also run on a simulated Cortex-M33 (QEMU). On the NUCLEO-C562RE the application runs (LED blinks) and examples 15, 16 and 17 give the expected `Ex_LogBuf`; the interrupt masking by a resource shared with an ISR is not exercised on the board.
 - **HSE = 24 MHz crystal assumed** on the NUCLEO-C562RE (this is what the ST example does). To be confirmed with the board schematic/manual. If the board has no such crystal, `Mcu_InitClock` fails with an HSE timeout (DET error, state ECUM_ERROR, the LED does not blink).
 - **Accepted PSI outputs: 100 and 144 MHz only.** 160 MHz is rejected (wait states not verified). At 100 MHz 4 wait states are kept (more than needed = safe, slightly slower).
 - No voltage (PWR) configuration: same as the ST example.

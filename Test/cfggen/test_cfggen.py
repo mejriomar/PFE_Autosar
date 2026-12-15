@@ -150,9 +150,14 @@ class GeneratorTests(unittest.TestCase):
             "OS_RES_ISR_CATEGORY": lambda c: c["os"].update(
                 isrs=[{"name": "EXTI1_IRQHandler", "category": 1, "irq": "EXTI1_IRQn"}],
                 resources=[{"name": "RES_X", "isrs": ["EXTI1_IRQHandler"]}]),
+            "OS_ALARM_TARGET_UNKNOWN": lambda c: c["os"]["alarms"][0].update(action="increment_counter", target_counter="NO_SUCH"),
+            "OS_ALARM_TARGET_HARDWARE": lambda c: c["os"]["alarms"][0].update(action="increment_counter", target_counter="OS_COUNTER_SYSTEM"),
+            "OS_ST_INITIAL_OFFSET": lambda c: c["os"].update(counters=[{"name": "CNT_X", "max_allowed_value": 100, "min_cycle": 5}], schedule_tables=[{"name": "ST_X", "counter": "CNT_X", "duration": 50, "expiry_points": [{"offset": 2, "actions": [{"task": "OS_TASK_INIT"}]}]}]),
+            "OS_ST_DELAY": lambda c: c["os"].update(counters=[{"name": "CNT_X", "max_allowed_value": 100, "min_cycle": 5}], schedule_tables=[{"name": "ST_X", "counter": "CNT_X", "duration": 50, "expiry_points": [{"offset": 5, "actions": [{"task": "OS_TASK_INIT"}]}, {"offset": 8, "actions": [{"task": "OS_TASK_INIT"}]}]}]),
+            "SCHEMA  ": lambda c: c["os"].update(schedule_tables=[{"name": "ST_X", "duration": 5, "expiry_points": [{"offset": 1, "actions": []}]}]),
             "OS_RES_NO_USER": lambda c: c["os"].update(resources=[{"name": "RES_X"}]),
             "OS_ST_OFFSETS": lambda c: c["os"].update(schedule_tables=[{"name": "ST_X", "duration": 10, "expiry_points": [{"offset": 5, "actions": [{"task": "OS_TASK_INIT"}]}, {"offset": 3, "actions": [{"task": "OS_TASK_INIT"}]}]}]),
-            "OS_ST_FINAL_DELAY": lambda c: c["os"].update(schedule_tables=[{"name": "ST_X", "duration": 5, "expiry_points": [{"offset": 5, "actions": [{"task": "OS_TASK_INIT"}]}]}]),
+            "OS_ST_FINAL_DELAY": lambda c: c["os"].update(schedule_tables=[{"name": "ST_X", "duration": 5, "repeating": True, "expiry_points": [{"offset": 5, "actions": [{"task": "OS_TASK_INIT"}]}]}]),
             "OS_ST_COUNTER_UNKNOWN": lambda c: c["os"].update(schedule_tables=[{"name": "ST_X", "duration": 5, "expiry_points": [{"offset": 1, "actions": [{"task": "OS_TASK_INIT"}]}], "counter": "NO_SUCH"}]),
             "ALARM_TASK_UNKNOWN": lambda c: c["os"].update(schedule_tables=[{"name": "ST_X", "duration": 5, "expiry_points": [{"offset": 1, "actions": [{"task": "NO_SUCH_TASK"}]}]}]),
             "OS_EVENT_UNKNOWN ": lambda c: c["os"].update(schedule_tables=[{"name": "ST_X", "duration": 5, "expiry_points": [{"offset": 1, "actions": [{"task": "OS_TASK_INIT", "event": "EV_NO"}]}]}]),
@@ -181,7 +186,7 @@ class GeneratorTests(unittest.TestCase):
             lcfg = (out / "Os_Lcfg.c").read_text(encoding="utf-8")
             cfg = (out / "Os_Cfg.h").read_text(encoding="utf-8")
             self.assertIn("void EXTI0_IRQHandler(void)", lcfg)       # category 2 wrapper
-            self.assertIn("Os_Isr2_Exit();", lcfg)
+            self.assertIn("Os_Isr2_Exit(previous);", lcfg)
             self.assertNotIn("void EXTI1_IRQHandler(void)", lcfg)    # category 1: user vector
             self.assertIn("OS_TASKFLAG_INTRES", lcfg)
             self.assertIn("#define OS_ISR_COUNT         (2U)", cfg)

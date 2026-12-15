@@ -17,41 +17,51 @@
 #define OS_MODULE_ID    (1U)
 #define OS_INSTANCE_ID  (0U)
 
-/* API service IDs (project numbering, used in DET reports) */
-#define OSServiceId_ActivateTask        (0x01U)
-#define OSServiceId_TerminateTask       (0x02U)
-#define OSServiceId_GetTaskID           (0x03U)
-#define OSServiceId_GetTaskState        (0x04U)
-#define OSServiceId_SetRelAlarm         (0x05U)
-#define OSServiceId_CancelAlarm         (0x06U)
-#define OSServiceId_GetCounterValue     (0x07U)
-#define OSServiceId_ChainTask           (0x08U)
-#define OSServiceId_Schedule            (0x09U)
-#define OSServiceId_GetResource         (0x0AU)
-#define OSServiceId_ReleaseResource     (0x0BU)
-#define OSServiceId_SetEvent            (0x0CU)
-#define OSServiceId_ClearEvent          (0x0DU)
-#define OSServiceId_GetEvent            (0x0EU)
-#define OSServiceId_WaitEvent           (0x0FU)
-#define OSServiceId_GetAlarmBase        (0x10U)
-#define OSServiceId_GetAlarm            (0x11U)
-#define OSServiceId_SetAbsAlarm         (0x12U)
-#define OSServiceId_GetElapsedValue     (0x13U)
-#define OSServiceId_IncrementCounter    (0x14U)
-#define OSServiceId_StartOS             (0x15U)
-#define OSServiceId_ShutdownOS          (0x16U)
-#define OSServiceId_GetActiveApplicationMode (0x17U)
-#define OSServiceId_EnableAllInterrupts (0x18U)
-#define OSServiceId_ResumeAllInterrupts (0x19U)
-#define OSServiceId_ResumeOSInterrupts  (0x1AU)
-#define OSServiceId_TaskReturn          (0x1BU)
-#define OSServiceId_Kernel              (0x1CU)
-#define OSServiceId_Isr                 (0x1DU)
-#define OSServiceId_StartScheduleTableRel (0x1EU)
-#define OSServiceId_StartScheduleTableAbs (0x1FU)
-#define OSServiceId_StopScheduleTable   (0x20U)
-#define OSServiceId_NextScheduleTable   (0x21U)
-#define OSServiceId_GetScheduleTableStatus (0x22U)
+/* API service IDs.
+ * AUTOSAR OS SWS R26-11 chapter 8.4 defines the identifiers of the AUTOSAR services (0x00..0x38).
+ * The SWS gives no identifier to the OSEK services: they use 0x40 and above here, so that no
+ * identifier is used twice. They are reported to Det and by OSErrorGetServiceId(). */
+#define OSServiceId_GetISRID                (0x01U)
+#define OSServiceId_StartScheduleTableRel   (0x07U)
+#define OSServiceId_StartScheduleTableAbs   (0x08U)
+#define OSServiceId_StopScheduleTable       (0x09U)
+#define OSServiceId_NextScheduleTable       (0x0AU)
+#define OSServiceId_GetScheduleTableStatus  (0x0EU)
+#define OSServiceId_IncrementCounter        (0x0FU)
+#define OSServiceId_GetCounterValue         (0x10U)
+#define OSServiceId_GetElapsedValue         (0x11U)
+#define OSServiceId_DisableInterruptSource  (0x30U)
+#define OSServiceId_EnableInterruptSource   (0x31U)
+#define OSServiceId_ClearPendingInterrupt   (0x32U)
+#define OSServiceId_isOsStarted             (0x36U)
+
+/* OSEK services (identifiers chosen by this implementation) */
+#define OSServiceId_ActivateTask        (0x40U)
+#define OSServiceId_TerminateTask       (0x41U)
+#define OSServiceId_GetTaskID           (0x42U)
+#define OSServiceId_GetTaskState        (0x43U)
+#define OSServiceId_SetRelAlarm         (0x44U)
+#define OSServiceId_CancelAlarm         (0x45U)
+#define OSServiceId_ChainTask           (0x46U)
+#define OSServiceId_Schedule            (0x47U)
+#define OSServiceId_GetResource         (0x48U)
+#define OSServiceId_ReleaseResource     (0x49U)
+#define OSServiceId_SetEvent            (0x4AU)
+#define OSServiceId_ClearEvent          (0x4BU)
+#define OSServiceId_GetEvent            (0x4CU)
+#define OSServiceId_WaitEvent           (0x4DU)
+#define OSServiceId_GetAlarmBase        (0x4EU)
+#define OSServiceId_GetAlarm            (0x4FU)
+#define OSServiceId_SetAbsAlarm         (0x50U)
+#define OSServiceId_StartOS             (0x51U)
+#define OSServiceId_ShutdownOS          (0x52U)
+#define OSServiceId_GetActiveApplicationMode (0x53U)
+#define OSServiceId_EnableAllInterrupts (0x54U)
+#define OSServiceId_ResumeAllInterrupts (0x55U)
+#define OSServiceId_ResumeOSInterrupts  (0x56U)
+#define OSServiceId_TaskReturn          (0x57U)
+#define OSServiceId_Kernel              (0x58U)
+#define OSServiceId_Isr                 (0x59U)
 
 /* DET error IDs (project numbering) */
 #define OS_E_ID          (0xA0U)   /* invalid object identifier   */
@@ -108,6 +118,10 @@ extern unsigned long Os_ErrArg[3];
 #define OSError_SetAbsAlarm_start()         ((TickType)Os_ErrArg[1])
 #define OSError_SetAbsAlarm_cycle()         ((TickType)Os_ErrArg[2])
 #define OSError_CancelAlarm_AlarmID()       ((AlarmType)Os_ErrArg[0])
+#define OSError_IncrementCounter_CounterID()            ((CounterType)Os_ErrArg[0])
+#define OSError_EnableInterruptSource_ISRID()           ((ISRType)Os_ErrArg[0])
+#define OSError_DisableInterruptSource_ISRID()          ((ISRType)Os_ErrArg[0])
+#define OSError_ClearPendingInterrupt_ISRID()           ((ISRType)Os_ErrArg[0])
 #define OSError_StartScheduleTableRel_ScheduleTableID() ((ScheduleTableType)Os_ErrArg[0])
 #define OSError_StartScheduleTableRel_Offset()          ((TickType)Os_ErrArg[1])
 #define OSError_StartScheduleTableAbs_ScheduleTableID() ((ScheduleTableType)Os_ErrArg[0])
@@ -119,7 +133,8 @@ extern unsigned long Os_ErrArg[3];
 #define OSError_GetScheduleTableStatus_ScheduleStatus()  ((ScheduleTableStatusRefType)Os_ErrArg[1])
 
 /* Called by the generated wrapper of every category 2 ISR, after the user routine */
-void Os_Isr2_Exit(void);
+ISRType Os_Isr2_Enter(ISRType id);              /* generated wrapper: returns the ISR that was running */
+void Os_Isr2_Exit(ISRType previous);
 
 /* Tasks */
 StatusType  ActivateTask(TaskType TaskID);
@@ -155,6 +170,13 @@ StatusType  StartScheduleTableAbs(ScheduleTableType ScheduleTableID, TickType St
 StatusType  StopScheduleTable(ScheduleTableType ScheduleTableID);
 StatusType  NextScheduleTable(ScheduleTableType ScheduleTableID_From, ScheduleTableType ScheduleTableID_To);
 StatusType  GetScheduleTableStatus(ScheduleTableType ScheduleTableID, ScheduleTableStatusRefType ScheduleStatus);
+
+/* ISR identification and interrupt sources (AUTOSAR OS 7.14, 8.4) */
+ISRType     GetISRID(void);
+StatusType  EnableInterruptSource(ISRType ISRID, boolean ClearPending);
+StatusType  DisableInterruptSource(ISRType ISRID);
+StatusType  ClearPendingInterrupt(ISRType ISRID);
+boolean     isOsStarted(void);
 
 /* Interrupt control */
 void  DisableAllInterrupts(void);

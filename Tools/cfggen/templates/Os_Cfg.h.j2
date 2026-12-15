@@ -82,6 +82,9 @@
 
 /* ISR objects */
 #define OS_ISR_COUNT         ({{ os.isrs | length }}U)
+{% for i in os.isrs %}
+#define ISRID_{{ i.name }}  ((ISRType){{ loop.index0 }}U)   /* category {{ i.category }} */
+{% endfor %}
 
 /* Task entry points and alarm callbacks, provided by the application / BSW */
 {% for t in os.tasks %}

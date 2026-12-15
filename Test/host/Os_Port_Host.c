@@ -26,6 +26,7 @@ unsigned Host_ShutdownCount;
 unsigned Host_LastShutdownError;
 unsigned Host_InIsr;
 unsigned Host_IsrConfigCount;
+unsigned Host_IrqEnableCount, Host_IrqDisableCount, Host_IrqClearCount;
 int      Host_LastIrq;
 unsigned Host_LastIrqPriority;
 unsigned Host_OsMasked;
@@ -64,6 +65,7 @@ void Host_ResetPort(void)
     Host_LastShutdownError = 0U;
     Host_InIsr            = 0U;
     Host_IsrConfigCount   = 0U;
+    Host_IrqEnableCount = Host_IrqDisableCount = Host_IrqClearCount = 0U;
     Host_LastIrq          = 0;
     Host_LastIrqPriority  = 0U;
     Host_OsMasked         = 0U;
@@ -136,6 +138,10 @@ void Os_Port_ConfigIsr(sint16 irq, uint8 priority)
     Host_LastIrq         = irq;
     Host_LastIrqPriority = priority;
 }
+
+void Os_Port_IrqEnable(sint16 irq)       { Host_IrqEnableCount++;  Host_LastIrq = irq; }
+void Os_Port_IrqDisable(sint16 irq)      { Host_IrqDisableCount++; Host_LastIrq = irq; }
+void Os_Port_IrqClearPending(sint16 irq) { Host_IrqClearCount++;   Host_LastIrq = irq; }
 
 void Os_Port_EnterIdle(void)
 {

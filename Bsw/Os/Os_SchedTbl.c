@@ -345,7 +345,7 @@ StatusType GetScheduleTableStatus(ScheduleTableType ScheduleTableID, ScheduleTab
     }
     if (ScheduleStatus == NULL_PTR)
     {
-        return Os_Error(OSServiceId_GetScheduleTableStatus, E_OS_VALUE, OS_E_POINTER);
+        return Os_Error(OSServiceId_GetScheduleTableStatus, E_OS_ILLEGAL_ADDRESS, OS_E_POINTER);
     }
     SchM_Enter_Os_OS_EXCLUSIVE_AREA_0();
     *ScheduleStatus = Os_St[ScheduleTableID].state;

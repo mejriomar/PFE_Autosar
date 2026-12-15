@@ -85,6 +85,7 @@ typedef uint32 Os_StackWordType;
 #define OS_ACTION_ACTIVATETASK  (0U)
 #define OS_ACTION_SETEVENT      (1U)
 #define OS_ACTION_CALLBACK      (2U)
+#define OS_ACTION_INCREMENT     (3U)    /* IncrementCounter(target) (SWS_Os_00301) */
 
 /* Alarm autostart kinds */
 #define OS_AUTOSTART_NONE       (0U)

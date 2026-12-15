@@ -34,10 +34,10 @@ const Os_CounterConfigType Os_CounterConfig[OS_COUNTER_COUNT] =
 const Os_AlarmConfigType Os_AlarmConfig[OS_ALARM_SLOTS] =
 {
 {% if not os.alarms %}
-    { (CounterType)0U, OS_ACTION_ACTIVATETASK, INVALID_TASK, 0UL, 0, 0UL, 0UL, OS_AUTOSTART_NONE, 0UL }   /* placeholder: no alarm configured */
+    { (CounterType)0U, OS_ACTION_ACTIVATETASK, INVALID_TASK, 0UL, (CounterType)0U, 0, 0UL, 0UL, OS_AUTOSTART_NONE, 0UL }   /* placeholder: no alarm configured */
 {% endif %}
 {% for a in os.alarms %}
-    { (CounterType){{ a.counter_idx }}U, {{ {"activate_task": "OS_ACTION_ACTIVATETASK", "set_event": "OS_ACTION_SETEVENT", "callback": "OS_ACTION_CALLBACK"}[a.action] }}, {{ a.task }}, {{ "0x%08X" % a.event_mask }}UL, {{ a.callback }}, {{ a.offset }}UL, {{ a.cycle }}UL, {{ a.autostart }}, {{ "0x%08X" % a.app_mask }}UL }{{ "," if not loop.last }}   /* {{ a.name }} */
+    { (CounterType){{ a.counter_idx }}U, {{ {"activate_task": "OS_ACTION_ACTIVATETASK", "set_event": "OS_ACTION_SETEVENT", "callback": "OS_ACTION_CALLBACK", "increment_counter": "OS_ACTION_INCREMENT"}[a.action] }}, {{ a.task }}, {{ "0x%08X" % a.event_mask }}UL, (CounterType){{ a.target }}U, {{ a.callback }}, {{ a.offset }}UL, {{ a.cycle }}UL, {{ a.autostart }}, {{ "0x%08X" % a.app_mask }}UL }{{ "," if not loop.last }}   /* {{ a.name }} */
 {% endfor %}
 };
 
@@ -87,8 +87,10 @@ const Os_IsrConfigType Os_IsrConfig[OS_ISR_COUNT] =
 extern ISR({{ i.name }});
 void {{ i.vector }}(void)
 {
+    ISRType previous = Os_Isr2_Enter(ISRID_{{ i.name }});
+
     {{ i.name }}();
-    Os_Isr2_Exit();
+    Os_Isr2_Exit(previous);
 }
 
 {% endfor %}

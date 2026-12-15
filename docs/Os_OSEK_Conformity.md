@@ -67,7 +67,7 @@ Result: ECC2 behaviour. Formal certification needs the complete class (3.2) and 
 
 - Host tests (`Test/host/test_os.c`): 257 checks, including internal-resource scheduling, ISR resource rules, ISR exit checks, the `OSError_*` macros, start-up order and the generated constants. Mutations (internal ceiling not applied, ISR mask not raised) make the tests fail.
 - Examples 15 and 16 run on a simulated Cortex-M33 (QEMU).
-- **Not verified on the board**: BASEPRI masking of category 2 interrupts and the ISR wrapper on the real NVIC (the QEMU model has 3 priority bits, the STM32C5 has 4); examples 15 and 16 on hardware.
+- **Verified on the board** (reported by the author): examples 15 and 16 give the expected log, so the internal resources and the category 2 ISR wrapper / NVIC setup work on the real chip. **Still not shown on the board**: the BASEPRI masking of category 2 interrupts while a task holds a resource shared with an ISR (host tests only).
 - The hand-written service by service comparison with the specification was done by reading; the standard/extended error-check split of OSEK (13, "Status") is not modelled: our checks are always on.
 
 ## 6. Remaining before one can claim OSEK certification

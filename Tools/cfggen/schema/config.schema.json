@@ -277,8 +277,13 @@
                 "enum": [
                   "activate_task",
                   "set_event",
-                  "callback"
+                  "callback",
+                  "increment_counter"
                 ]
+              },
+              "target_counter": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
               },
               "event": {
                 "type": "string",
