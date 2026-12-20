@@ -17,7 +17,7 @@ import cfggen  # noqa: E402
 
 CONFIGS = sorted(ROOT.glob("examples/*/config.yaml")) + sorted(ROOT.glob("Config/yaml/config_*.yaml")) \
     + [ROOT / "Test" / "config" / "config_test.yaml"]
-HEADER = re.compile(r"^.*(source|Source|sha|hash).*$", re.M)   # file name / hash lines differ
+HEADER = re.compile(r"^.*(source|Source).*$", re.M)   # file name / hash lines differ
 
 
 def run(*args):

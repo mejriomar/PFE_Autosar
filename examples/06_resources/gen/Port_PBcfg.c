@@ -1,6 +1,6 @@
 /* GENERATED FILE - DO NOT EDIT.
  * Generator : cfggen 0.1.0
- * Source    : config.yaml (sha256 55935424316f)
+ * Source    : config.yaml
  * Module    : Port
  */
 #include "stm32c5xx_ll_bus.h"

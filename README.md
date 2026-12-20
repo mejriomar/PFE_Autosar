@@ -30,6 +30,10 @@ docs/           OS interface contract (Subject 2), SWS conformity status, sequen
 Requirements: `gcc-arm-none-eabi` (tested with 13.2.1), `gcc`, `make`, Python 3 with `pyyaml`, `jinja2`, `jsonschema`.
 Expected behaviour: the green LED LD1 toggles every 100 ms.
 
+## Configuration GUI
+
+`pip install -r Tools/cfggen/requirements-gui.txt` then `make gui` (PyQt6 editor with live validation). See [docs/GUI.md](docs/GUI.md).
+
 ## ARXML configuration
 
 The configuration can also be given as ARXML (ECUC values): `make CONFIG=Config/arxml/config_default.arxml`. See [docs/ARXML_Config.md](docs/ARXML_Config.md).

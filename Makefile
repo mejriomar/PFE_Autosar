@@ -158,3 +158,7 @@ test: check-layering test-host test-gen
 
 clean:
 	rm -rf $(BUILD)
+
+.PHONY: gui
+gui:        ## graphical configuration editor (needs PyQt6: pip install -r Tools/cfggen/requirements-gui.txt)
+	$(PYTHON) Tools/cfggen/gui.py $(CONFIG)

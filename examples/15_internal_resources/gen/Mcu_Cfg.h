@@ -1,6 +1,6 @@
 /* GENERATED FILE - DO NOT EDIT.
  * Generator : cfggen 0.1.0
- * Source    : config.yaml (sha256 0aa3f9d54a01)
+ * Source    : config.yaml
  * Module    : Mcu
  */
 #ifndef MCU_CFG_H

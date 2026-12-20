@@ -1,6 +1,6 @@
 /* GENERATED FILE - DO NOT EDIT.
  * Generator : cfggen 0.1.0
- * Source    : config.yaml (sha256 db6ff2359301)
+ * Source    : config.yaml
  * Module    : Dio
  */
 #ifndef DIO_CFG_H

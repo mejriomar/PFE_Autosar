@@ -1,6 +1,6 @@
 /* GENERATED FILE - DO NOT EDIT.
  * Generator : cfggen 0.1.0
- * Source    : config_default.yaml (sha256 11ba58fcf057)
+ * Source    : config_default.yaml
  * Module    : Mcu
  */
 #include "stm32c5xx_ll_rcc.h"

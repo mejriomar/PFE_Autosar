@@ -9,7 +9,6 @@ modified: only generated files change.
 Exit codes: 0 = OK, 1 = invalid configuration, 2 = usage / I/O error.
 """
 import argparse
-import hashlib
 import json
 import re
 import sys
@@ -679,9 +678,7 @@ def render(model, out_dir, source_path):
     env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), trim_blocks=True,
                       lstrip_blocks=True, keep_trailing_newline=True,
                       undefined=StrictUndefined)
-    source_hash = hashlib.sha256(Path(source_path).read_bytes()).hexdigest()[:12]
-    ctx = dict(model, version=VERSION, source_name=Path(source_path).name,
-               source_hash=source_hash)
+    ctx = dict(model, version=VERSION, source_name=Path(source_path).name)
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
     for template, filename in OUTPUTS:
