@@ -19,8 +19,7 @@ The tool edits the same configuration that `cfggen` reads. Nothing is checked tw
 | Schedule tables | tables on top, expiry points of the selected table below (actions: `TASK` or `TASK:EVENT`, comma separated) |
 
 - **File > Open / Save / Save as**: YAML or ARXML (ECUC values), chosen by the extension.
-- **File > Generate C files** (Ctrl+G): validates, saves the file if needed, then writes the nine
-  generated files into the chosen directory (default `Config/Generated`).
+- **Generate C files** (toolbar button or Ctrl+G): validates, saves the configuration file, and writes the nine generated files in one step, into `gen/` next to an example config or `Config/Generated` otherwise. **Generate C files to...** (Ctrl+Shift+G) lets you choose the folder.
 - The right-hand **Preview** shows the current configuration as YAML or ARXML.
 - Add / Remove / Up / Down act on the selected row. An empty optional cell removes the key.
 - A value typed in the wrong type (for example text in a priority) is kept as typed and reported

@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parents[2]
@@ -94,6 +95,43 @@ class GuiTests(unittest.TestCase):
             self.assertEqual(win2.doc.cfg["os"]["tasks"][1]["priority"], 3)
             win2.on_generate(out_dir=str(Path(t) / "gen"))
             self.assertTrue((Path(t) / "gen" / "Os_Lcfg.c").is_file())
+
+    def test_generate_now_writes_next_to_the_example(self):
+        import shutil
+        tmp = ROOT / "examples" / "_gui_tmp"
+        shutil.copytree(CONFIG.parent, tmp, ignore=shutil.ignore_patterns("gen", "build"))
+        try:
+            win = gui.MainWindow(str(tmp / "config.yaml"))
+            win.doc.set(("os", "tick_hz"), 1000)
+            win.on_generate_now()
+            self.assertTrue((tmp / "gen" / "Os_Cfg.h").is_file())
+            self.assertFalse(win.doc.dirty)
+        finally:
+            shutil.rmtree(tmp)
+
+    def _menu_action(self, text):
+        return next(a for a in self.win.menuBar().actions()[0].menu().actions() if a.text() == text)
+
+    def test_generate_to_menu_action_writes_c_files(self):
+        with tempfile.TemporaryDirectory() as t:
+            out_dir = Path(t) / "gen"
+            with patch.object(gui.QFileDialog, "getExistingDirectory",
+                              return_value=str(out_dir)) as choose_dir:
+                self._menu_action("Generate C files &to...").trigger()
+            choose_dir.assert_called_once()
+            self.assertTrue((out_dir / "Os_Lcfg.c").is_file())
+
+    def test_generate_menu_action_writes_next_to_the_config(self):
+        import shutil
+        tmp = ROOT / "examples" / "_gui_tmp2"
+        shutil.copytree(CONFIG.parent, tmp, ignore=shutil.ignore_patterns("gen", "build"))
+        try:
+            win = gui.MainWindow(str(tmp / "config.yaml"))
+            next(a for a in win.menuBar().actions()[0].menu().actions()
+                 if a.text() == "&Generate C files").trigger()
+            self.assertTrue((tmp / "gen" / "Os_Lcfg.c").is_file())
+        finally:
+            shutil.rmtree(tmp)
 
     def test_default_output_directory_follows_the_example(self):
         self.assertEqual(self.win.default_out_dir(), CONFIG.parent / "gen")

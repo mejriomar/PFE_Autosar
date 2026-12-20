@@ -605,9 +605,16 @@ class MainWindow(QMainWindow):
         act(m, "&Save", self.on_save, "Ctrl+S")
         act(m, "Save &as...", self.on_save_as, "Ctrl+Shift+S")
         m.addSeparator()
-        act(m, "&Generate C files...", self.on_generate, "Ctrl+G")
+        act(m, "&Generate C files", lambda _checked=False: self.on_generate_now(), "Ctrl+G")
+        act(m, "Generate C files &to...", lambda _checked=False: self.on_generate(), "Ctrl+Shift+G")
         m.addSeparator()
         act(m, "&Quit", self.close, "Ctrl+Q")
+        tb = self.addToolBar("Main")
+        for text, fn in (("Open", self.on_open), ("Save", self.on_save),
+                         ("Generate C files", self.on_generate_now)):
+            a = QAction(text, self)
+            a.triggered.connect(lambda _c=False, f=fn: f())
+            tb.addAction(a)
 
     def update_title(self):
         name = self.doc.path.name if self.doc.path else "(new)"
@@ -695,7 +702,13 @@ class MainWindow(QMainWindow):
             return self.doc.path.resolve().parent / "gen"
         return ROOT / "Config" / "Generated"
 
+    def on_generate_now(self):
+        """One step: validate, save the configuration file, write the C files next to it."""
+        self.on_generate(out_dir=str(self.default_out_dir()))
+
     def on_generate(self, out_dir=None):
+        if not isinstance(out_dir, str):          # a QAction passes its "checked" flag
+            out_dir = None
         self.revalidate()
         if self.model is None:
             QMessageBox.warning(self, "Generate", "The configuration has errors: see Problems.")
@@ -709,7 +722,9 @@ class MainWindow(QMainWindow):
         if not out_dir:
             return
         files = cfggen.render(self.model, Path(out_dir), self.doc.path)
-        self.statusBar().showMessage(f"{len(files)} files written to {out_dir}")
+        msg = f"{len(files)} files written to {out_dir}"
+        self.statusBar().showMessage(msg)
+        self.problems.insertItem(0, QListWidgetItem(msg))
 
     def closeEvent(self, event):
         if self.ask_discard():
