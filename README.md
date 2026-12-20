@@ -30,6 +30,22 @@ docs/           OS interface contract (Subject 2), SWS conformity status, sequen
 Requirements: `gcc-arm-none-eabi` (tested with 13.2.1), `gcc`, `make`, Python 3 with `pyyaml`, `jinja2`, `jsonschema`.
 Expected behaviour: the green LED LD1 toggles every 100 ms.
 
+## ARXML configuration
+
+The configuration can also be given as ARXML (ECUC values): `make CONFIG=Config/arxml/config_default.arxml`. See [docs/ARXML_Config.md](docs/ARXML_Config.md).
+
+## Build with CMake + Ninja (alternative to make)
+`CMakeLists.txt`, `CMakePresets.json` and `cmake/arm-none-eabi.cmake` build the same firmware; the Makefile is kept. Same flags, same sources: the ELF size is identical (text 6152 / data 8 / bss 5616 for the default application).
+```
+cmake --preset target                      # configure (Ninja, ARM toolchain)
+cmake --build --preset target              # build -> build/cmake-target/s1_v0.elf (+ .bin, size)
+cmake --build build/cmake-target --target flash
+cmake --preset target -DCONFIG=Config/yaml/config_alt.yaml     # another configuration
+cmake --preset target -DEXAMPLE=17_schedule_tables             # an example (use another build dir, e.g. -B build/ex17)
+cmake --preset host-tests && cmake --build --preset host-tests && ctest --preset host-tests   # PC tests + generator tests
+```
+The generator is run with `python` (like the Makefile), falling back to `python3`; to force one, add `-DPython3_EXECUTABLE=<path>`. `make check-layering` (architecture rules) is not part of ctest yet.
+
 ## Status per module
 | Module | v0 functions | Host tests |
 |---|---|---|

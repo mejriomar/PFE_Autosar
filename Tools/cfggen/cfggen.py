@@ -17,6 +17,9 @@ from pathlib import Path
 
 import jsonschema
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import arxml  # noqa: E402  (same directory)
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 VERSION = "0.1.0"
@@ -66,6 +69,16 @@ class Report:
             print(f"WARNING[{code}] {msg}", file=stream)
         for code, msg in self.errors:
             print(f"ERROR[{code}] {msg}", file=stream)
+
+
+def load_config(path):
+    """YAML or ARXML (ECUC values) -> configuration dictionary."""
+    if str(path).lower().endswith(".arxml"):
+        try:
+            return arxml.from_arxml(path)
+        except arxml.ArxmlError as exc:
+            raise ValueError(f"{path}: {exc}") from None
+    return load_yaml(path)
 
 
 def load_yaml(path):
@@ -681,7 +694,8 @@ def render(model, out_dir, source_path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Sujet 1 configuration validator/generator")
-    ap.add_argument("--config", required=True, help="YAML configuration file")
+    ap.add_argument("--config", required=True, help="configuration file: .yaml or .arxml (ECUC values)")
+    ap.add_argument("--export-arxml", metavar="FILE", help="write the configuration as ARXML and exit")
     ap.add_argument("--out", help="output directory for the generated C/H files")
     ap.add_argument("--device", default=str(DEFAULT_DEVICE), help="device description YAML")
     ap.add_argument("--schema", default=str(DEFAULT_SCHEMA), help="JSON schema")
@@ -689,15 +703,20 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     try:
-        cfg = load_yaml(args.config)
+        cfg = load_config(args.config)
         dev = load_yaml(args.device)
         schema = json.loads(Path(args.schema).read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, yaml.YAMLError, json.JSONDecodeError) as exc:
         print(f"ERROR[IO] {exc}", file=sys.stderr)
         return 2
     if not isinstance(cfg, dict):
         print("ERROR[SCHEMA] (root): configuration must be a mapping", file=sys.stderr)
         return 1
+
+    if args.export_arxml:
+        Path(args.export_arxml).write_text(arxml.to_arxml(cfg), encoding="utf-8", newline="\n")
+        print(f"cfggen: ARXML written to {args.export_arxml}")
+        return 0
 
     rep = Report()
     check_schema(cfg, schema, rep)

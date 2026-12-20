@@ -1,0 +1,18 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {"name": "target", "displayName": "STM32C562RE firmware", "generator": "Ninja",
+     "binaryDir": "${sourceDir}/build/cmake-target",
+     "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake"},
+    {"name": "host-tests", "displayName": "PC unit tests", "generator": "Ninja",
+     "binaryDir": "${sourceDir}/build/cmake-host",
+     "cacheVariables": {"HOST_TESTS": "ON"}}
+  ],
+  "buildPresets": [
+    {"name": "target", "configurePreset": "target"},
+    {"name": "host-tests", "configurePreset": "host-tests"}
+  ],
+  "testPresets": [
+    {"name": "host-tests", "configurePreset": "host-tests", "output": {"outputOnFailure": true}}
+  ]
+}
