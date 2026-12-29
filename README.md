@@ -4,8 +4,6 @@ Target: **NUCLEO-C562RE** (STM32C562RE, Cortex-M33 + FPU, 512 KB flash, 128 KB R
 Clock: HSE 24 MHz -> PSI -> 144 MHz. LED LD1 = PA5, button B1 = PC13.
 All register accesses of the MCAL drivers (Mcu, Port, Dio) go through the **ST LL API** (`stm32c5xx_ll_rcc/flash/gpio/bus.h`); no HAL, no direct register access. Only the CMSIS core functions (SysTick, WFI, PRIMASK, `NVIC_SystemReset`) are outside LL. ST files are vendored unmodified (see `Stm32/VENDORED.md`).
 
-> The previous project (NUCLEO-L476RG, folder `Sujet1_v0`) is no longer used.
-
 ## Contents
 ```
 App/            main.c, demonstration tasks (100 ms LED)
@@ -73,16 +71,3 @@ The generator is run with `python` (like the Makefile), falling back to `python3
 - Os: SC1 subset only (schedule tables without synchronisation; no OS-Applications, protection, multicore); service ids follow the SWS R26-11 for the AUTOSAR services (`docs/Os_SWS_Conformity.md`).
 - The Port module enables the GPIO clock. The names `Mcu_GetPllStatus`/`DistributePllClock` designate the PSI here.
 - No RTE, no Com, no formal category 1/2 ISRs.
-
-## Known limits - to verify
-- **The firmware runs on the board (LED blinks, examples 15-17 checked); the other features were verified on a PC and in QEMU.** The code compiles (`-Werror`) and the tests pass on a PC: the real ST header and the real LL functions are compiled on the PC, with the peripherals redirected to RAM instances (`Test/host/stub`). 6 C suites (571 checks) + 10 generator tests. The OS examples also run on a simulated Cortex-M33 (QEMU). On the NUCLEO-C562RE the application runs (LED blinks) and examples 15, 16 and 17 give the expected `Ex_LogBuf`; the interrupt masking by a resource shared with an ISR is not exercised on the board.
-- **HSE = 24 MHz crystal assumed** on the NUCLEO-C562RE (this is what the ST example does). To be confirmed with the board schematic/manual. If the board has no such crystal, `Mcu_InitClock` fails with an HSE timeout (DET error, state ECUM_ERROR, the LED does not blink).
-- **Accepted PSI outputs: 100 and 144 MHz only.** 160 MHz is rejected (wait states not verified). At 100 MHz 4 wait states are kept (more than needed = safe, slightly slower).
-- No voltage (PWR) configuration: same as the ST example.
-- Pin list per package (A, B, C full; D2; H0-H1) **taken from the L4 scheme, not verified** for the 64-pin C562RE. Alternate-function table **very partial** (I2C1 on PB6/PB7, FDCAN1 on PB8/PB9); other pins use a numeric `af:` (warning AF_UNVERIFIED).
-- ST's linker script (512 KB flash, 128 KB RAM) and startup are used as is; linking prints newlib warnings (`_close`, `_read`...) without effect.
-- The host tests build `Mcu.c` with a test entry point (`UNIT_TEST`) that simulates the "ready" flags; the embedded code does not use it.
-- ST's startup sets PSPLIM to the main stack limit; the OS port clears PSPLIM before switching to the process stack (task stacks live in .bss).
-
-## Next steps
-Measure SYSCLK (MCO); confirm HSE on the board schematic; complete pins/AF from the datasheet; validate the OS contract with Subject 2; add the 160 MHz clock after reading the reference manual.
