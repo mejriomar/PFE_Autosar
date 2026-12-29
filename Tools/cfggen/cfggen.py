@@ -215,6 +215,7 @@ def build_port(cfg, dev, rep):
             "af": af_num,
             "init_c": "STD_HIGH" if init == "high" else "STD_LOW",
             "dir_changeable_c": "TRUE" if p.get("direction_changeable", False) else "FALSE",
+            "mode_changeable_c": "TRUE" if p.get("mode_changeable", False) else "FALSE",
         })
     return {"pins": pins_out, "ahb2enr": " | ".join(periphs),
             "ports_used": sorted(ports_used)}, names

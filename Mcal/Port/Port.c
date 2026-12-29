@@ -105,6 +105,11 @@ void Port_SetPinDirection(Port_PinType Pin, Port_PinDirectionType Direction)
         PORT_DET(PORT_SETPINDIRECTION_ID, PORT_E_PARAM_PIN);
         return;
     }
+    if ((Direction != PORT_PIN_IN) && (Direction != PORT_PIN_OUT))
+    {
+        PORT_DET(PORT_SETPINDIRECTION_ID, PORT_E_PARAM_INVALID_DIRECTION);
+        return;
+    }
     p = &Port_ConfigPtr->pins[Pin];
     if ((p->dirChangeable != TRUE) ||
         ((p->mode != PORT_MODE_INPUT) && (p->mode != PORT_MODE_OUTPUT)))
@@ -118,5 +123,70 @@ void Port_SetPinDirection(Port_PinType Pin, Port_PinDirectionType Direction)
     SchM_Enter_Port_PORT_EXCLUSIVE_AREA_0();
     mask = 1UL << p->pin;
     LL_GPIO_SetPinMode(p->gpio, mask, mode);
+    SchM_Exit_Port_PORT_EXCLUSIVE_AREA_0();
+}
+
+/* SWS_Port_00060: re-apply the configured direction of every pin whose direction is NOT changeable. */
+void Port_RefreshPortDirection(void)
+{
+    uint8 i;
+
+    if (Port_ConfigPtr == NULL_PTR)
+    {
+        PORT_DET(PORT_REFRESHPORTDIRECTION_ID, PORT_E_UNINIT);
+        return;
+    }
+    SchM_Enter_Port_PORT_EXCLUSIVE_AREA_0();
+    for (i = 0U; i < Port_ConfigPtr->pinCount; i++)
+    {
+        const Port_PinConfigType *p = &Port_ConfigPtr->pins[i];
+
+        if ((p->dirChangeable != TRUE) &&
+            ((p->mode == PORT_MODE_INPUT) || (p->mode == PORT_MODE_OUTPUT)))
+        {
+            LL_GPIO_SetPinMode(p->gpio, 1UL << p->pin, p->mode);
+        }
+    }
+    SchM_Exit_Port_PORT_EXCLUSIVE_AREA_0();
+}
+
+/* Mode = alternate function number; only for pins configured as alternate function
+ * with modeChangeable = TRUE. */
+void Port_SetPinMode(Port_PinType Pin, Port_PinModeType Mode)
+{
+    const Port_PinConfigType *p;
+    uint32 mask;
+
+    if (Port_ConfigPtr == NULL_PTR)
+    {
+        PORT_DET(PORT_SETPINMODE_ID, PORT_E_UNINIT);
+        return;
+    }
+    if (Pin >= Port_ConfigPtr->pinCount)
+    {
+        PORT_DET(PORT_SETPINMODE_ID, PORT_E_PARAM_PIN);
+        return;
+    }
+    p = &Port_ConfigPtr->pins[Pin];
+    if (Mode > 15U)
+    {
+        PORT_DET(PORT_SETPINMODE_ID, PORT_E_PARAM_INVALID_MODE);
+        return;
+    }
+    if ((p->modeChangeable != TRUE) || (p->mode != PORT_MODE_ALTERNATE))
+    {
+        PORT_DET(PORT_SETPINMODE_ID, PORT_E_MODE_UNCHANGEABLE);
+        return;
+    }
+    mask = 1UL << p->pin;
+    SchM_Enter_Port_PORT_EXCLUSIVE_AREA_0();
+    if (p->pin < 8U)
+    {
+        LL_GPIO_SetAFPin_0_7(p->gpio, mask, (uint32)Mode);
+    }
+    else
+    {
+        LL_GPIO_SetAFPin_8_15(p->gpio, mask, (uint32)Mode);
+    }
     SchM_Exit_Port_PORT_EXCLUSIVE_AREA_0();
 }

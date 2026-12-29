@@ -6,7 +6,7 @@
 static void setup(void)
 {
     Stub_ResetAll();
-    Det_Init();
+    Det_Init(NULL_PTR);
 }
 
 static void expect_last_det(uint8 api, uint8 err)
@@ -23,6 +23,10 @@ static void expect_last_det(uint8 api, uint8 err)
 static void test_set_direction_before_init(void)
 {
     setup();
+    Port_SetPinMode(0U, 1U);                       /* still uninitialised */
+    expect_last_det(PORT_SETPINMODE_ID, PORT_E_UNINIT);
+    Port_RefreshPortDirection();
+    expect_last_det(PORT_REFRESHPORTDIRECTION_ID, PORT_E_UNINIT);
     Port_SetPinDirection(PORT_PIN_LED_GREEN, PORT_PIN_IN);
     expect_last_det(PORT_SETPINDIRECTION_ID, PORT_E_UNINIT);
 }
@@ -77,6 +81,24 @@ static void test_invalid_pin_id(void)
     expect_last_det(PORT_SETPINDIRECTION_ID, PORT_E_PARAM_PIN);
 }
 
+static void test_new_apis_and_checks(void)
+{
+    setup();
+    Port_Init(&Port_Config);
+    Port_SetPinMode(PORT_PIN_COUNT, 1U);
+    expect_last_det(PORT_SETPINMODE_ID, PORT_E_PARAM_PIN);
+    Port_SetPinMode(PORT_PIN_LED_GREEN, 16U);
+    expect_last_det(PORT_SETPINMODE_ID, PORT_E_PARAM_INVALID_MODE);
+    Port_SetPinMode(PORT_PIN_LED_GREEN, 1U);
+    expect_last_det(PORT_SETPINMODE_ID, PORT_E_MODE_UNCHANGEABLE);
+    Port_SetPinDirection(PORT_PIN_LED_GREEN, (Port_PinDirectionType)7);
+    expect_last_det(PORT_SETPINDIRECTION_ID, PORT_E_PARAM_INVALID_DIRECTION);
+
+    GPIOA->MODER = 0U;                              /* corrupt the LED direction */
+    Port_RefreshPortDirection();
+    CHECK_EQ((GPIOA->MODER >> 10) & 3U, 1U);   /* output */
+}
+
 int main(void)
 {
     RUN(test_set_direction_before_init);
@@ -84,5 +106,6 @@ int main(void)
     RUN(test_init_configures_pins);
     RUN(test_direction_unchangeable_by_default);
     RUN(test_invalid_pin_id);
+    RUN(test_new_apis_and_checks);
     return UT_RESULT();
 }

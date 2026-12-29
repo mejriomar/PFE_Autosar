@@ -86,7 +86,7 @@ static void setup_mode(AppModeType mode)
     uint8 i;
 
     Stub_ResetAll();
-    Det_Init();
+    Det_Init(NULL_PTR);
     Host_ResetPort();
     for (i = 0U; i < OS_TASK_COUNT; i++)
     {

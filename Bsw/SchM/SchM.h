@@ -13,6 +13,15 @@
 
 #include "Std_Types.h"
 
+#define SCHM_MODULE_ID  (130U)   /* informative: SchM never calls DET */
+
+/* Life cycle (SWS_Rte / Rte_Main.h names). v0: critical sections only, no cyclic schedule
+ * (the OS tasks play that role). SchM_Init resets the nesting state. */
+void SchM_Init(void);
+void SchM_Start(void);
+void SchM_StartTiming(void);
+void SchM_Deinit(void);
+
 void SchM_EnterCritical(void);
 void SchM_ExitCritical(void);
 

@@ -43,6 +43,7 @@ static const Mcu_ConfigType *Mcu_ConfigPtr;
 static Mcu_ClockType         Mcu_ActiveClock;
 static uint32                Mcu_SysClock;
 static Mcu_ResetType         Mcu_ResetReason;
+static Mcu_RawResetType      Mcu_ResetRaw;
 
 /* Conditions polled with a timeout. */
 static boolean Mcu_CondHseReady(uint32 arg)      { (void)arg; return LL_RCC_HSE_IsReady() != 0U; }
@@ -64,6 +65,18 @@ static boolean Mcu_WaitFor(boolean (*cond)(uint32), uint32 arg)
         MCU_SIM_STEP();
     }
     return TRUE;
+}
+
+/* Raw reset flags, bit layout defined by the project (no raw RSR access through LL):
+ * b0 LPWR, b1 WWDG, b2 IWDG, b3 SFT, b4 BOR, b5 PIN. */
+static Mcu_RawResetType Mcu_ReadResetFlags(void)
+{
+    return ((LL_RCC_IsActiveFlag_LPWRRST() != 0U) ? 0x01UL : 0UL) |
+           ((LL_RCC_IsActiveFlag_WWDGRST() != 0U) ? 0x02UL : 0UL) |
+           ((LL_RCC_IsActiveFlag_IWDGRST() != 0U) ? 0x04UL : 0UL) |
+           ((LL_RCC_IsActiveFlag_SFTRST() != 0U)  ? 0x08UL : 0UL) |
+           ((LL_RCC_IsActiveFlag_BORRST() != 0U)  ? 0x10UL : 0UL) |
+           ((LL_RCC_IsActiveFlag_PINRST() != 0U)  ? 0x20UL : 0UL);
 }
 
 static Mcu_ResetType Mcu_DecodeResetReason(void)
@@ -92,6 +105,7 @@ void Mcu_Init(const Mcu_ConfigType *ConfigPtr)
 
     Mcu_ConfigPtr   = ConfigPtr;
     Mcu_SysClock    = MCU_RESET_SYSCLK_HZ;
+    Mcu_ResetRaw    = Mcu_ReadResetFlags();
     Mcu_ResetReason = Mcu_DecodeResetReason();
     LL_RCC_ForceClearResetFlags();                 /* RMVF pulse: set then release, as ST does */
     LL_RCC_ReleaseClearResetFlags();
@@ -150,7 +164,7 @@ Mcu_PllStatusType Mcu_GetPllStatus(void)
     if (Mcu_ConfigPtr == NULL_PTR)
     {
         MCU_DET(MCU_GETPLLSTATUS_ID, MCU_E_UNINIT);
-        return MCU_PLL_UNLOCKED;
+        return MCU_PLL_STATUS_UNDEFINED;     /* SWS_Mcu_00132 */
     }
     MCU_SIM_STEP();
     return (LL_RCC_PSIS_IsReady() != 0U) ? MCU_PLL_LOCKED : MCU_PLL_UNLOCKED;
@@ -197,7 +211,56 @@ Mcu_ResetType Mcu_GetResetReason(void)
 
 void Mcu_PerformReset(void)
 {
+    if (Mcu_ConfigPtr == NULL_PTR)
+    {
+        MCU_DET(MCU_PERFORMRESET_ID, MCU_E_UNINIT);    /* SWS_Mcu_00125 */
+        return;
+    }
     NVIC_SystemReset();
+}
+
+Mcu_RawResetType Mcu_GetResetRawValue(void)
+{
+    if (Mcu_ConfigPtr == NULL_PTR)
+    {
+        MCU_DET(MCU_GETRESETRAWVALUE_ID, MCU_E_UNINIT);
+        return 0x0FFFFFFFUL;                           /* SWS_Mcu_00135: not initialised */
+    }
+    return Mcu_ResetRaw;
+}
+
+/* v0: no low-power mode configured (McuModeSettingConf absent) -> every mode is invalid. */
+void Mcu_SetMode(Mcu_ModeType McuMode)
+{
+    (void)McuMode;
+    if (Mcu_ConfigPtr == NULL_PTR)
+    {
+        MCU_DET(MCU_SETMODE_ID, MCU_E_UNINIT);
+        return;
+    }
+    MCU_DET(MCU_SETMODE_ID, MCU_E_PARAM_MODE);
+}
+
+/* v0: no RAM section configured -> every section id is invalid. */
+Std_ReturnType Mcu_InitRamSection(Mcu_RamSectionType RamSection)
+{
+    (void)RamSection;
+    if (Mcu_ConfigPtr == NULL_PTR)
+    {
+        MCU_DET(MCU_INITRAMSECTION_ID, MCU_E_UNINIT);
+        return E_NOT_OK;
+    }
+    MCU_DET(MCU_INITRAMSECTION_ID, MCU_E_PARAM_RAMSECTION);
+    return E_NOT_OK;
+}
+
+Mcu_RamStateType Mcu_GetRamState(void)
+{
+    if (Mcu_ConfigPtr == NULL_PTR)
+    {
+        MCU_DET(MCU_GETRAMSTATE_ID, MCU_E_UNINIT);
+    }
+    return MCU_RAMSTATE_VALID;      /* v0: RAM content never lost (no standby retention used) */
 }
 
 uint32 Mcu_GetSysClockHz(void)

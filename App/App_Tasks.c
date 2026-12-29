@@ -19,7 +19,8 @@ TASK(OsTask_Init)
 
 TASK(OsTask_Bsw10ms)
 {
-    App_Bsw10msCount++;          /* BSW MainFunctions will be called here */
+    App_Bsw10msCount++;
+    EcuM_MainFunction();         /* other BSW MainFunctions will be called here */
     (void)TerminateTask();
 }
 

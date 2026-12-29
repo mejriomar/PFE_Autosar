@@ -7,7 +7,7 @@ static const Port_PinConfigType Port_Pins[PORT_PIN_COUNT] =
 {
 {% for p in port.pins %}
     /* {{ loop.index0 }} {{ p.name }} ({{ p.pin }}) */
-    { {{ p.gpio }}, {{ p.num }}U, {{ p.mode_c }}, {{ p.otype_c }}, {{ p.speed_c }}, {{ p.pull_c }}, {{ p.af }}U, {{ p.init_c }}, {{ p.dir_changeable_c }} }{{ "," if not loop.last }}
+    { {{ p.gpio }}, {{ p.num }}U, {{ p.mode_c }}, {{ p.otype_c }}, {{ p.speed_c }}, {{ p.pull_c }}, {{ p.af }}U, {{ p.init_c }}, {{ p.dir_changeable_c }}, {{ p.mode_changeable_c }} }{{ "," if not loop.last }}
 {% endfor %}
 };
 

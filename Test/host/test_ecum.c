@@ -46,6 +46,24 @@ static void test_startup_two_twice_is_reported(void)
     CHECK_EQ(EcuM_GetState(), ECUM_STATE_RUN);
 }
 
+static void test_set_state_and_main_function(void)
+{
+    Stub_ResetAll();
+    CHECK_EQ(EcuM_Init(), E_OK);
+    EcuM_StartupTwo();
+    CHECK_EQ(EcuM_GetState(), ECUM_STATE_RUN);
+    CHECK_EQ((int)ECUM_STATE_STARTUP, 0x10);
+    CHECK_EQ((int)ECUM_STATE_RUN, 0x32);
+
+    EcuM_SetState(ECUM_STATE_POST_RUN);
+    CHECK_EQ(EcuM_GetState(), ECUM_STATE_POST_RUN);
+    EcuM_SetState((EcuM_StateType)0x77);
+    CHECK_EQ(EcuM_GetState(), ECUM_STATE_POST_RUN);  /* refused */
+    expect_det_at(0U, ECUM_MODULE_ID, ECUM_SETSTATE_ID, ECUM_E_STATE_PAR_OUT_OF_RANGE);
+    EcuM_MainFunction();
+    CHECK_EQ(Det_GetStoredCount(), 1U);
+}
+
 static void test_clock_failure_goes_to_error_state(void)
 {
     Stub_ResetAll();
@@ -67,6 +85,7 @@ int main(void)
 {
     RUN(test_startup_sequence);
     RUN(test_startup_two_twice_is_reported);
+    RUN(test_set_state_and_main_function);
     RUN(test_clock_failure_goes_to_error_state);
     return UT_RESULT();
 }

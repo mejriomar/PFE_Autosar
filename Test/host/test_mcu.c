@@ -6,7 +6,7 @@
 static void setup(void)
 {
     Stub_ResetAll();
-    Det_Init();
+    Det_Init(NULL_PTR);
 }
 
 static void expect_last_det(uint8 api, uint8 err)
@@ -25,10 +25,25 @@ static void test_uninit_is_reported(void)
     setup();
     CHECK_EQ(Mcu_InitClock(MCU_CLOCK_CONFIG_DEFAULT), E_NOT_OK);
     expect_last_det(MCU_INITCLOCK_ID, MCU_E_UNINIT);
-    CHECK_EQ(Mcu_GetPllStatus(), MCU_PLL_UNLOCKED);
+    CHECK_EQ(Mcu_GetPllStatus(), MCU_PLL_STATUS_UNDEFINED);
     expect_last_det(MCU_GETPLLSTATUS_ID, MCU_E_UNINIT);
     CHECK_EQ(Mcu_DistributePllClock(), E_NOT_OK);
     expect_last_det(MCU_DISTRIBUTEPLLCLOCK_ID, MCU_E_UNINIT);
+    Mcu_PerformReset();                              /* SWS_Mcu_00125: no reset, DET only */
+    expect_last_det(MCU_PERFORMRESET_ID, MCU_E_UNINIT);
+    CHECK_EQ(Mcu_GetRamState(), MCU_RAMSTATE_VALID);
+    expect_last_det(MCU_GETRAMSTATE_ID, MCU_E_UNINIT);
+}
+
+static void test_enum_values_follow_sws(void)
+{
+    CHECK_EQ((int)MCU_PLL_LOCKED, 0);
+    CHECK_EQ((int)MCU_PLL_UNLOCKED, 1);
+    CHECK_EQ((int)MCU_PLL_STATUS_UNDEFINED, 2);
+    CHECK_EQ((int)MCU_POWER_ON_RESET, 0);
+    CHECK_EQ((int)MCU_WATCHDOG_RESET, 1);
+    CHECK_EQ((int)MCU_SW_RESET, 2);
+    CHECK_EQ((int)MCU_RESET_UNDEFINED, 3);
 }
 
 static void test_init_null_pointer(void)
@@ -143,6 +158,7 @@ static void test_perform_reset(void)
 int main(void)
 {
     RUN(test_uninit_is_reported);
+    RUN(test_enum_values_follow_sws);
     RUN(test_init_null_pointer);
     RUN(test_reset_reason_decoded_and_cleared);
     RUN(test_clock_sequence_success);

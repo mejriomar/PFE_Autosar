@@ -18,14 +18,23 @@
 
 #define PORT_INIT_ID                (0x00U)
 #define PORT_SETPINDIRECTION_ID     (0x01U)
+#define PORT_REFRESHPORTDIRECTION_ID (0x02U)
+#define PORT_SETPINMODE_ID          (0x04U)
 
 #define PORT_E_PARAM_PIN              (0x0AU)
 #define PORT_E_DIRECTION_UNCHANGEABLE (0x0BU)
-#define PORT_E_PARAM_CONFIG           (0x0CU)
+#define PORT_E_INIT_FAILED            (0x0CU)   /* SWS name */
+#define PORT_E_PARAM_CONFIG           PORT_E_INIT_FAILED /* legacy alias */
+#define PORT_E_PARAM_INVALID_MODE     (0x0DU)
+#define PORT_E_MODE_UNCHANGEABLE      (0x0EU)
+#define PORT_E_PARAM_INVALID_DIRECTION (0x11U)
 #define PORT_E_UNINIT                 (0x0FU)
 #define PORT_E_PARAM_POINTER          (0x10U)
 
 typedef uint8 Port_PinType;
+
+/* Port_PinModeType: alternate function number 0..15 (v0: AF index; GPIO/ANALOG not selectable) */
+typedef uint8 Port_PinModeType;
 
 typedef enum
 {
@@ -41,5 +50,7 @@ extern const Port_ConfigType Port_Config;
 
 void Port_Init(const Port_ConfigType *ConfigPtr);
 void Port_SetPinDirection(Port_PinType Pin, Port_PinDirectionType Direction);
+void Port_RefreshPortDirection(void);
+void Port_SetPinMode(Port_PinType Pin, Port_PinModeType Mode);
 
 #endif /* PORT_H */

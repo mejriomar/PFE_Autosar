@@ -40,6 +40,7 @@ typedef struct
     uint8         af;               /* alternate function 0..15               */
     uint8         initLevel;        /* STD_LOW / STD_HIGH (outputs only)      */
     uint8         dirChangeable;    /* TRUE: Port_SetPinDirection allowed     */
+    uint8         modeChangeable;   /* TRUE: Port_SetPinMode allowed          */
 } Port_PinConfigType;
 
 struct Port_ConfigStruct

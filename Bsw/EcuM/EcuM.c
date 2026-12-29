@@ -3,6 +3,7 @@
  */
 #include "EcuM.h"
 #include "Det.h"
+#include "SchM.h"
 #include "Mcu.h"
 #include "Port.h"
 #include "Dio.h"
@@ -33,7 +34,9 @@ static Std_ReturnType EcuM_InitClocks(void)
 
 Std_ReturnType EcuM_Init(void)
 {
-    Det_Init();
+    SchM_Init();
+    Det_Init(NULL_PTR);
+    Det_Start();
     Mcu_Init(&Mcu_Config);
 
     EcuM_State = ECUM_STATE_STARTUP;
@@ -42,7 +45,7 @@ Std_ReturnType EcuM_Init(void)
     {
         (void)Det_ReportError(ECUM_MODULE_ID, ECUM_INSTANCE_ID,
                               ECUM_INIT_ID, ECUM_E_INIT_FAILED);
-        EcuM_State = ECUM_STATE_ERROR;
+        EcuM_ErrorHook(ECUM_E_INIT_FAILED);
         return E_NOT_OK;
     }
 
@@ -68,4 +71,39 @@ void EcuM_StartupTwo(void)
 EcuM_StateType EcuM_GetState(void)
 {
     return EcuM_State;
+}
+
+/* v0 callout: fatal error -> safe state (the application loops in main, OS never started). */
+void EcuM_ErrorHook(uint16 reason)
+{
+    (void)reason;
+    EcuM_State = ECUM_STATE_ERROR;
+}
+
+/* The target state is requested by BswM in the SWS; no BswM in v0, so the state is only recorded.
+ * Accepted targets: RUN, POST_RUN, SHUTDOWN, SLEEP (SWS_EcuM_04123). */
+void EcuM_SetState(EcuM_StateType State)
+{
+    if ((EcuM_State == ECUM_STATE_OFF) || (EcuM_State == ECUM_STATE_ERROR))
+    {
+        (void)Det_ReportError(ECUM_MODULE_ID, ECUM_INSTANCE_ID, ECUM_SETSTATE_ID, ECUM_E_UNINIT);
+        return;
+    }
+    if ((State != ECUM_STATE_RUN) && (State != ECUM_STATE_POST_RUN) &&
+        (State != ECUM_STATE_SHUTDOWN) && (State != ECUM_STATE_SLEEP))
+    {
+        (void)Det_ReportError(ECUM_MODULE_ID, ECUM_INSTANCE_ID, ECUM_SETSTATE_ID,
+                              ECUM_E_STATE_PAR_OUT_OF_RANGE);
+        return;
+    }
+    EcuM_State = State;
+}
+
+/* No wakeup source in v0: nothing to evaluate. */
+void EcuM_MainFunction(void)
+{
+    if ((EcuM_State == ECUM_STATE_OFF) || (EcuM_State == ECUM_STATE_ERROR))
+    {
+        (void)Det_ReportError(ECUM_MODULE_ID, ECUM_INSTANCE_ID, ECUM_MAINFUNCTION_ID, ECUM_E_UNINIT);
+    }
 }
